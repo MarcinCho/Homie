@@ -98,6 +98,19 @@ Co go zatrzymuje:
 
 Co go NIE zatrzymuje: każdy posiadacz aktywnego linku widzi nie-wrażliwe pozycje kalendarza gospodarstwa (bez logowania — tego wymagają zewnętrzne klienty iCal). Link należy traktować jak hasło.
 
+### 7. Serwis Web Push (dostawca powiadomień przeglądarki) i wyciek bazy kluczy VAPID
+
+Scenariusz:
+
+1. Zewnętrzny serwis push (Google FCM, Apple APNs, Mozilla autopush) pośredniczy w dostarczeniu powiadomienia na urządzenie użytkownika.
+2. Ewentualnie: atakujący uzyskuje dostęp do tabeli `push_keys` w bazie danych.
+
+Co go zatrzymuje:
+
+- **Szyfrowanie end-to-end treści (RFC 8291)**: payload powiadomienia jest szyfrowany przez Homie algorytmem `aes128gcm` kluczem publicznym urządzenia (`p256dh`) i sekretem `auth` wynegocjowanymi przez przeglądarkę. Serwis push widzi wyłącznie zaszyfrowany szyfrogram oraz adres endpointu — nie ma dostępu do treści przeglądu dnia.
+- **Brak dokumentów wrażliwych**: do przeglądu dnia trafiają wyłącznie niewrażliwe dokumenty (`sensitive = 0`), analogicznie do kanału iCal.
+- **Charakter klucza VAPID (RFC 8292)**: klucz prywatny VAPID w tabeli `push_keys` leży w bazie jawnie, ponieważ jest to wyłącznie klucz tożsamości i uwierzytelniania nadawcy (podpis JWT ES256), a nie klucz szyfrujący dane. Jego wyciek pozwala podszyć się pod serwer przy wysyłce powiadomień na znane subskrypcje, ale **nie pozwala odszyfrować** żadnych danych użytkowników ani historycznych powiadomień. Rotacja pary kluczy VAPID unieważnia dotychczasowe subskrypcje (urządzenia muszą odnowić subskrypcję).
+
 ## Inwentarz mechanizmów (stan na Etap 1)
 
 | Mechanizm | Gdzie | Nota |
@@ -130,3 +143,4 @@ Co go NIE zatrzymuje: każdy posiadacz aktywnego linku widzi nie-wrażliwe pozyc
 - **Sekrety w pamięci procesu** (klucz OpenRouter) są używane w postaci jawnej przy wywołaniach API — to koszt architektury „klucz serwera"; dotyczy też przyszłego trybu hosted do czasu zero-knowledge.
 - **Metadane PDF nie są usuwane** (Etap 2). Obrazy (JPEG/PNG) są dekodowane i zapisywane od nowa, więc EXIF/GPS znikają, ale PDF zapisujemy bez zmian — pola dokumentu (autor, oprogramowanie, ewentualne znaczniki) zostają. Pełne czyszczenie wymagałoby przepakowania PDF poza standardową biblioteką; punkty łagodzące: pobieranie zawsze jako załącznik (plik nie otwiera się w przeglądarce w kontekście aplikacji) i audyt dostępu. Szczegóły: [Bezpieczeństwo](security.md#dokumenty-sejf).
 - **Treść plików dokumentów pojawia się w pamięci procesu** przy wgraniu i pobraniu (serwer musi ją szyfrować i odszyfrowywać) — to ten sam koszt architektury „klucz serwera" co dla sekretów; pełne zero-knowledge pozostaje przyszłym trybem.
+- **Stan wysłanych przypomnień PWA trzymany jest w pamięci procesu.** Restart serwera w ciągu tej samej godziny, na którą użytkownik ma ustawione przypomnienie, może spowodować ponowne wysłanie przeglądu dnia.

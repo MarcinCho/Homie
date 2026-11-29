@@ -20,6 +20,7 @@ import (
 	"mealplan/internal/plan"
 	"mealplan/internal/product"
 	"mealplan/internal/recipe"
+	"mealplan/internal/reminders"
 	"mealplan/internal/shopping"
 	"mealplan/internal/tasks"
 )
@@ -39,6 +40,7 @@ type Deps struct {
 	Assistant   *assistant.Service
 	Documents   *documents.Service
 	Calendar    *calendar.Service
+	Reminders   *reminders.Service
 	HealthCheck func(context.Context) error
 }
 
@@ -165,6 +167,10 @@ func (s *Server) routes() []route {
 		{"POST /api/v1/household/calendar-token", s.private(s.handleRotateCalendarToken)},
 		{"DELETE /api/v1/household/calendar-token", s.private(s.handleRevokeCalendarToken)},
 		{"GET /api/v1/calendar/{token}.ics", http.HandlerFunc(s.handleCalendarFeed)},
+		{"GET /api/v1/me/reminders", s.private(s.handleGetReminders)},
+		{"PUT /api/v1/me/reminders", s.private(s.handlePutReminders)},
+		{"POST /api/v1/me/push-subscription", s.private(s.handleSubscribePush)},
+		{"DELETE /api/v1/me/push-subscription", s.private(s.handleUnsubscribePush)},
 	}
 }
 

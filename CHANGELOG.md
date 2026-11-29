@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Przypomnienia PWA — backend
+
+- **Migracje `0017_reminder_settings.sql`, `0018_push_subscription.sql`, `0019_push_keys.sql`**: ustawienia przypomnień per użytkownik (wiersz tworzony leniwie, domyślnie wyłączone i godzina 8), subskrypcje Web Push (`endpoint`, `p256dh`, `auth`) oraz singleton pary kluczy VAPID P-256 serwera.
+- **Domena `internal/reminders`**: budowniczy przeglądu dnia (posiłki z kucharzem, zadania dziś + liczba zaległych, płatności `pending` dziś + suma zaległych PLN, niewrażliwe dokumenty wygasające w ciągu 7 dni; pusty dzień nie generuje powiadomienia), leniwe tworzenie kluczy VAPID, wysyłka Web Push RFC 8030/8291/8292 (`aes128gcm` + VAPID JWT ES256) przez `github.com/SherClockHolmes/webpush-go` z automatycznym czyszczeniem martwych subskrypcji (`404`/`410`).
+- **API `/api/v1/me/reminders` i `/api/v1/me/push-subscription`**: prywatne trasy per użytkownik (sesja + CSRF) oraz pętla schedulera w `cmd/homie/main.go` (tick co minutę w lokalnej strefie serwera); zaktualizowano `api/openapi.yaml`, `docs/api.md`, `docs/quickstart.md` i `docs/threat-model.md`.
+
 ### Kanał iCal — backend (Etap 5b)
 
 - **Migracja `0016_calendar_token.sql`**: tabela `calendar_token` (jeden hash SHA-256 tokenu per gospodarstwo, rotacja przez nadpisanie wiersza).

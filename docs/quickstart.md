@@ -182,3 +182,4 @@ Logi: `docker logs -f homie` (albo `docker compose logs -f`). Program loguje na 
 - **Asystent produktów (opcjonalnie):** administrator wkleja klucz OpenRouter w menu konta → Ustawienia gospodarstwa → „Asystent produktów (OpenRouter)” i klika „Sprawdź połączenie”. Klucz utworzysz na openrouter.ai w Settings → Keys. Bez klucza aplikacja działa normalnie.
 - **Ustawienia gospodarstwa:** nazwa gospodarstwa (zmienia administrator), porcje na posiłek i asystent produktów.
 - **Domownicy:** zaproś resztę rodziny.
+- **Przypomnienia:** codzienne powiadomienia Web Push o posiłkach, zadaniach, płatnościach i wygasających dokumentach włączysz w menu konta. Wymagają pozwolenia na powiadomienia w przeglądarce oraz — na iPhonie/iPadzie — wcześniejszego dodania aplikacji do ekranu początkowego („Dodaj do ekranu początkowego” w Safari). Subskrypcja jest przypisana do konkretnego urządzenia i przeglądarki, więc na każdym telefonie lub komputerze włącz ją osobno.

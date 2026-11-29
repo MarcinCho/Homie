@@ -142,6 +142,17 @@ Dokument to plik (PDF/JPEG/PNG do 25 MB) plus metadane. Treść pliku jest szyfr
   - zawiera: posiłki z planu (z nazwą kucharza), otwarte zadania z terminem, płatności `pending` z terminem oraz **wyłącznie niewrażliwe** dokumenty (`sensitive = 0`) z `validUntil` w oknie (dokumenty wrażliwe nigdy nie trafiają do kanału);
   - **token daje pełny odczyt wszystkich nie-wrażliwych danych gospodarstwa w tym oknie** — traktuj adres URL kanału jak hasło; w razie wycieku użyj rotacji (`POST`) lub cofnięcia (`DELETE`).
 
+### Przypomnienia PWA (Web Push)
+
+Wszystkie cztery trasy są prywatne (sesja + `X-CSRF-Token` dla metod modyfikujących) i działają **per użytkownik** (nie per gospodarstwo):
+
+- `GET /me/reminders` → `{"enabled": bool, "hour": int, "vapidPublicKey": string, "pushActive": bool}` (`hour` 0–23, domyślnie `false` i `8`; `vapidPublicKey` to klucz publiczny P-256 w `base64url` lub pusty string przed pierwszym użyciem).
+- `PUT /me/reminders` — ciało `{"enabled": bool, "hour": int}` (`hour` 0–23; `422 invalid_input` poza zakresem) → `200` z pełną odpowiedzią jak `GET`. Włączenie przypomnień leniwie inicjalizuje parę kluczy VAPID serwera.
+- `POST /me/push-subscription` — ciało `{"endpoint": string, "keys": {"p256dh": string, "auth": string}}` (standard Push API; upsert po `(user, endpoint)`; `422 invalid_input` przy błędnym URL lub kluczach) → `204`.
+- `DELETE /me/push-subscription?endpoint=<url>` → `204` (idempotentnie — brak subskrypcji także zwraca `204`).
+
+Raz dziennie o ustawionej godzinie (strefa lokalna serwera) scheduler wysyła zaszyfrowany przegląd dnia (posiłki z kucharzem, zadania dziś + liczba zaległych, płatności `pending` dziś + suma zaległych PLN, niewrażliwe dokumenty wygasające w ciągu 7 dni). Jeśli w danym dniu nie ma żadnych pozycji, powiadomienie nie jest wysyłane.
+
 ### Kody błędów
 
 | Kod | HTTP | Kiedy |

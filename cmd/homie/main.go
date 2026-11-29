@@ -32,6 +32,7 @@ import (
 	"mealplan/internal/plan"
 	"mealplan/internal/product"
 	"mealplan/internal/recipe"
+	"mealplan/internal/reminders"
 	"mealplan/internal/shopping"
 	"mealplan/internal/spa"
 	"mealplan/internal/store"
@@ -157,9 +158,11 @@ func run(log *slog.Logger) error {
 	// zapasowej), a DEK gospodarstwa szyfruje treść w store — nigdy nie wychodzi poza nią.
 	docSvc := documents.New(st, documents.NewFiles(cfg.FilesDir), st, nil)
 	paymentsSvc := finance.New(st, nil)
+	remindersSvc := reminders.New(st, nil, log)
+	go reminders.NewScheduler(remindersSvc).Run(ctx)
 	srv := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           httpapi.New(svc, httpapi.Deps{Recipes: recipe.New(st, nil), Products: products, Plan: planSvc, Nutrition: nutrition.New(st, products, nil), Pantry: pantrySvc, MealPrep: prepSvc, Shopping: shoppingSvc, Tasks: tasks.New(st, nil), Payments: paymentsSvc, Importer: importer.New(), Assistant: assistantSvc, Documents: docSvc, Calendar: calendar.New(st, nil), HealthCheck: db.PingContext}, cfg, spa.Handler(dist), log).Handler(),
+		Handler:           httpapi.New(svc, httpapi.Deps{Recipes: recipe.New(st, nil), Products: products, Plan: planSvc, Nutrition: nutrition.New(st, products, nil), Pantry: pantrySvc, MealPrep: prepSvc, Shopping: shoppingSvc, Tasks: tasks.New(st, nil), Payments: paymentsSvc, Importer: importer.New(), Assistant: assistantSvc, Documents: docSvc, Calendar: calendar.New(st, nil), Reminders: remindersSvc, HealthCheck: db.PingContext}, cfg, spa.Handler(dist), log).Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,

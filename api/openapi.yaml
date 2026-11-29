@@ -677,6 +677,60 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Csrf" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /api/v1/me/reminders:
+    get:
+      summary: Get the current user's daily reminder settings and push status
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: Reminder settings
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReminderSettings" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    put:
+      summary: Update the current user's daily reminder settings
+      security: [{ session: [], csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReminderSettingsInput" }
+      responses:
+        "200":
+          description: Updated reminder settings
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReminderSettings" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Csrf" }
+        "422": { $ref: "#/components/responses/InvalidInput" }
+  /api/v1/me/push-subscription:
+    post:
+      summary: Register or update a Web Push subscription for the current user
+      security: [{ session: [], csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PushSubscriptionInput" }
+      responses:
+        "204": { description: Saved }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Csrf" }
+        "422": { $ref: "#/components/responses/InvalidInput" }
+    delete:
+      summary: Remove a Web Push subscription for the current user (idempotent)
+      security: [{ session: [], csrf: [] }]
+      parameters:
+        - name: endpoint
+          in: query
+          required: false
+          schema: { type: string, format: uri }
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Csrf" }
   /api/v1/shopping/move-to-pantry:
     post:
       summary: Move the checked, not yet moved items of a week into the pantry
@@ -2430,3 +2484,28 @@ components:
       properties:
         token: { type: string }
         feedPath: { type: string }
+    ReminderSettings:
+      type: object
+      required: [enabled, hour, vapidPublicKey, pushActive]
+      properties:
+        enabled: { type: boolean }
+        hour: { type: integer, minimum: 0, maximum: 23 }
+        vapidPublicKey: { type: string, description: "Server VAPID public key in base64url, empty until push is initialized" }
+        pushActive: { type: boolean }
+    ReminderSettingsInput:
+      type: object
+      required: [enabled, hour]
+      properties:
+        enabled: { type: boolean }
+        hour: { type: integer, minimum: 0, maximum: 23 }
+    PushSubscriptionInput:
+      type: object
+      required: [endpoint, keys]
+      properties:
+        endpoint: { type: string, format: uri }
+        keys:
+          type: object
+          required: [p256dh, auth]
+          properties:
+            p256dh: { type: string }
+            auth: { type: string }
