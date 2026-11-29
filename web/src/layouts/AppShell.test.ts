@@ -14,8 +14,9 @@ const Stub = defineComponent({ render: () => null })
 // Vuetify layout components need a v-app around them.
 const Shell = defineComponent({ render: () => h(VApp, () => h(AppShell)) })
 
-// Five top-level sections; „Jedzenie" is a button that opens the menu with the food modules.
-const SECTIONS = [t.navToday, t.navFood, t.navDocuments, t.navMembers, t.account]
+// Desktop shows all 7 sections; phone bottom bar keeps the 5 daily sections and moves Domownicy + Konto to the avatar menu.
+const DESKTOP_SECTIONS = [t.navToday, t.navFood, t.navDocuments, t.navTasks, t.navPayments, t.navMembers, t.account]
+const PHONE_SECTIONS = [t.navToday, t.navFood, t.navDocuments, t.navTasks, t.navPayments]
 const FOOD = [t.navRecipes, t.navPlan, t.navShopping, t.navPantry, t.navPrep, t.navProducts]
 
 afterEach(() => {
@@ -27,7 +28,7 @@ async function mountShell(path: string, width: number, householdName = 'Dom') {
   const pinia = createPinia()
   setActivePinia(pinia)
   useSession().$patch({ me: { user: { id: 'u1', login: 'x', displayName: 'Ola' }, household: { id: 'h1', name: householdName }, role: 'admin' } as never, loaded: true })
-  const names = ['home', 'plan', 'prep', 'recipes', 'shopping', 'pantry', 'account', 'products', 'members', 'household', 'documents']
+  const names = ['home', 'plan', 'prep', 'recipes', 'shopping', 'pantry', 'account', 'products', 'members', 'household', 'documents', 'tasks', 'payments']
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -61,10 +62,10 @@ async function openAccountMenu() {
 }
 
 describe('AppShell', () => {
-  it('shows four sections in the top bar on desktop', async () => {
+  it('shows seven sections in the top bar on desktop', async () => {
     await mountShell('/', 1440)
     expect(navs()).toHaveLength(1)
-    expect(entries(navs()[0])).toEqual(SECTIONS)
+    expect(entries(navs()[0])).toEqual(DESKTOP_SECTIONS)
     expect(document.querySelector('.v-navigation-drawer')).toBeNull()
   })
 
@@ -81,11 +82,27 @@ describe('AppShell', () => {
     expect(document.querySelector('.v-overlay--active .v-list')).toBeNull()
   })
 
-  it('shows five tabs at the bottom on a phone', async () => {
+  it('shows five daily tabs at the bottom on a phone and moves Domownicy and Konto to the avatar menu', async () => {
     await mountShell('/', 390)
     expect(navs()).toHaveLength(1)
     expect(navs()[0].closest('.v-bottom-navigation')).not.toBeNull()
-    expect(entries(navs()[0])).toEqual(SECTIONS)
+    expect(entries(navs()[0])).toEqual(PHONE_SECTIONS)
+    await openAccountMenu()
+    const menuText = document.querySelector('.v-overlay--active .v-list')?.textContent ?? ''
+    expect(menuText).toContain(t.navMembers)
+    expect(menuText).toContain(t.account)
+  })
+
+  it('marks Zadania and Płatności active on their pages', async () => {
+    await mountShell('/tasks', 1440)
+    let active = document.querySelectorAll('a[aria-current="page"]')
+    expect(active).toHaveLength(1)
+    expect(active[0].textContent?.trim()).toBe(t.navTasks)
+    document.body.innerHTML = ''
+    await mountShell('/payments', 1440)
+    active = document.querySelectorAll('a[aria-current="page"]')
+    expect(active).toHaveLength(1)
+    expect(active[0].textContent?.trim()).toBe(t.navPayments)
   })
 
   it('marks the Dokumenty section active on its pages', async () => {

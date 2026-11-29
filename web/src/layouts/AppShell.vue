@@ -49,6 +49,8 @@ const inDocuments = computed(() => {
 
 const home = { title: t.navToday, icon: 'mdi-home-variant-outline', active: 'mdi-home-variant', to: { name: 'home' } }
 const documents = { title: t.navDocuments, icon: 'mdi-folder-multiple-outline', active: 'mdi-folder-multiple', to: { name: 'documents' } }
+const tasks = { title: t.navTasks, icon: 'mdi-checkbox-marked-circle-outline', active: 'mdi-checkbox-marked-circle', to: { name: 'tasks' } }
+const payments = { title: t.navPayments, icon: 'mdi-wallet-outline', active: 'mdi-wallet', to: { name: 'payments' } }
 const members = { title: t.navMembers, icon: 'mdi-account-group-outline', active: 'mdi-account-group', to: { name: 'members' } }
 const account = { title: t.account, icon: 'mdi-account-circle-outline', active: 'mdi-account-circle', to: { name: 'account' } }
 
@@ -123,6 +125,24 @@ async function logout() {
             @click="navigate"
           >{{ documents.title }}</a>
         </router-link>
+        <router-link v-slot="{ href, navigate, isActive }" :to="tasks.to" custom>
+          <a
+            :href="href"
+            class="nav-link"
+            :class="{ on: isActive }"
+            :aria-current="isActive ? 'page' : undefined"
+            @click="navigate"
+          >{{ tasks.title }}</a>
+        </router-link>
+        <router-link v-slot="{ href, navigate, isActive }" :to="payments.to" custom>
+          <a
+            :href="href"
+            class="nav-link"
+            :class="{ on: isActive }"
+            :aria-current="isActive ? 'page' : undefined"
+            @click="navigate"
+          >{{ payments.title }}</a>
+        </router-link>
         <router-link v-slot="{ href, navigate, isActive }" :to="members.to" custom>
           <a
             :href="href"
@@ -152,6 +172,11 @@ async function logout() {
         </template>
         <v-list min-width="240" class="pa-2">
           <v-list-subheader v-if="!lgAndUp" class="household-name" :title="householdName">{{ householdName }}</v-list-subheader>
+          <template v-if="!mdAndUp">
+            <v-list-item :prepend-icon="members.icon" :title="members.title" :to="members.to" />
+            <v-list-item :prepend-icon="account.icon" :title="account.title" :to="account.to" />
+            <v-divider class="my-2" />
+          </template>
           <v-list-subheader>{{ t.palette }}</v-list-subheader>
           <v-list-item
             v-for="p in PALETTES"
@@ -226,7 +251,7 @@ async function logout() {
         {{ documents.title }}
       </a>
     </router-link>
-    <router-link v-slot="{ href, navigate, isActive }" :to="members.to" custom>
+    <router-link v-slot="{ href, navigate, isActive }" :to="tasks.to" custom>
       <a
         :href="href"
         class="nav-item"
@@ -234,11 +259,11 @@ async function logout() {
         :aria-current="isActive ? 'page' : undefined"
         @click="navigate"
       >
-        <v-icon :icon="isActive ? members.active : members.icon" />
-        {{ members.title }}
+        <v-icon :icon="isActive ? tasks.active : tasks.icon" />
+        {{ tasks.title }}
       </a>
     </router-link>
-    <router-link v-slot="{ href, navigate, isActive }" :to="account.to" custom>
+    <router-link v-slot="{ href, navigate, isActive }" :to="payments.to" custom>
       <a
         :href="href"
         class="nav-item"
@@ -246,8 +271,8 @@ async function logout() {
         :aria-current="isActive ? 'page' : undefined"
         @click="navigate"
       >
-        <v-icon :icon="isActive ? account.active : account.icon" />
-        {{ account.title }}
+        <v-icon :icon="isActive ? payments.active : payments.icon" />
+        {{ payments.title }}
       </a>
     </router-link>
   </v-bottom-navigation>

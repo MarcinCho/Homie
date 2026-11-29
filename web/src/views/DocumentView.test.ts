@@ -56,6 +56,7 @@ async function mountDocument(routes: Record<string, (body?: unknown) => unknown>
       { path: '/documents', name: 'documents', component: Stub },
       { path: '/documents/:id', name: 'document', component: DocumentView },
       { path: '/documents/:id/edit', name: 'document-edit', component: Stub },
+      { path: '/tasks', name: 'tasks', component: Stub },
     ],
   })
   await router.push(path)
@@ -115,5 +116,31 @@ describe('DocumentView', () => {
       'GET /documents/d1': () => { throw new ApiError(404, 'not_found', 'no such document') },
     })
     expect(document.body.textContent).toContain(t.documentNotFound)
+  })
+
+  it('creates a task from validUntil and hides the button when validUntil is absent', async () => {
+    let posted: unknown = null
+    await mountDocument({
+      'GET /documents/d1': () => doc,
+      'POST /tasks': (body) => {
+        posted = body
+        return { id: 't1', title: doc.title }
+      },
+    })
+    const btn = buttonByText(t.documentCreateTask)
+    expect(btn).toBeTruthy()
+    btn.click()
+    for (let i = 0; i < 4; i++) await flush()
+    expect(posted).toEqual({
+      title: 'Polisa mieszkaniowa',
+      description: t.documentTaskDescription('Polisa mieszkaniowa'),
+      dueDate: '2027-01-31',
+    })
+
+    document.body.innerHTML = ''
+    await mountDocument({
+      'GET /documents/d1': () => ({ ...doc, validUntil: null }),
+    })
+    expect(document.body.textContent).not.toContain(t.documentCreateTask)
   })
 })

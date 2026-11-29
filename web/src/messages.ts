@@ -53,6 +53,16 @@ export function documentErrorText(e: unknown): string {
   return errorText(e)
 }
 
+export function taskErrorText(e: unknown): string {
+  if (e instanceof ApiError && t.taskErrors[e.code]) return t.taskErrors[e.code]
+  return errorText(e)
+}
+
+export function paymentErrorText(e: unknown): string {
+  if (e instanceof ApiError && t.paymentErrors[e.code]) return t.paymentErrors[e.code]
+  return errorText(e)
+}
+
 // "3 przepisy · 1 w spiżarni · 2 w dzienniku": only the places where the product is used.
 export function usageLine(u: { recipes: number; pantry: number; foodLog: number; shopping: number }): string {
   const parts = [

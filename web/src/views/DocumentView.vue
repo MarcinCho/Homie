@@ -10,16 +10,19 @@ import { documentErrorText, t } from '../messages'
 import { shortDate } from '../polish'
 import { useDocuments } from '../stores/documents'
 import { useNotice } from '../stores/notice'
+import { useTasks } from '../stores/tasks'
 
 const route = useRoute()
 const router = useRouter()
 const documents = useDocuments()
 const notice = useNotice()
+const tasks = useTasks()
 
 const doc = ref<Document | null>(null)
 const error = ref('')
 const downloading = ref(false)
 const confirming = ref(false)
+const creatingTask = ref(false)
 
 const id = computed(() => String(route.params.id))
 
@@ -75,6 +78,25 @@ async function remove() {
 }
 
 const fileLine = computed(() => doc.value ? `${doc.value.originalFilename} · ${formatSize(doc.value.size)}` : '')
+
+async function createTaskFromValidity() {
+  if (!doc.value?.validUntil || creatingTask.value) return
+  error.value = ''
+  creatingTask.value = true
+  try {
+    await tasks.create({
+      title: doc.value.title,
+      description: t.documentTaskDescription(doc.value.title),
+      dueDate: doc.value.validUntil,
+    })
+    notice.show(t.taskCreatedFromDocument(doc.value.title))
+    await router.push({ name: 'tasks' })
+  } catch (e) {
+    error.value = documentErrorText(e)
+  } finally {
+    creatingTask.value = false
+  }
+}
 </script>
 
 <template>
@@ -86,6 +108,13 @@ const fileLine = computed(() => doc.value ? `${doc.value.originalFilename} · ${
       <header class="doc-head">
         <h1 class="text-h4 title">{{ doc.title }}</h1>
         <div class="doc-acts">
+          <v-btn
+            v-if="doc.validUntil"
+            variant="outlined"
+            prepend-icon="mdi-calendar-plus-outline"
+            :loading="creatingTask"
+            @click="createTaskFromValidity"
+          >{{ t.documentCreateTask }}</v-btn>
           <v-btn
             variant="outlined"
             prepend-icon="mdi-download"

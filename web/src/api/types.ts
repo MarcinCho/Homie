@@ -279,3 +279,56 @@ export interface Document {
   createdAt: string
   updatedAt: string
 }
+
+export type TaskPriority = 'low' | 'normal' | 'high'
+export type TaskCategory = 'chores' | 'paperwork' | 'maintenance' | 'shopping' | 'other'
+export type TaskStatus = 'open' | 'done' | 'cancelled'
+export type TaskRecurrenceUnit = 'day' | 'week' | 'month'
+
+export interface Task {
+  id: string
+  title: string
+  description: string
+  assigneeId: string | null
+  dueDate: string | null
+  priority: TaskPriority
+  category: TaskCategory
+  recurrenceInterval: number | null
+  recurrenceUnit: TaskRecurrenceUnit | null
+  status: TaskStatus
+  doneAt: string | null
+  doneBy: string | null
+  createdAt: string
+  updatedAt: string
+  createdBy: string | null
+}
+
+export type PaymentDirection = 'out' | 'in'
+export type PaymentCategory = 'housing' | 'utilities' | 'subscriptions' | 'transport' | 'health' | 'insurance' | 'other'
+export type PaymentStatus = 'pending' | 'paid' | 'skipped'
+export type PaymentRecurUnit = 'month' | 'year'
+
+export interface Payment {
+  id: string
+  title: string
+  direction: PaymentDirection
+  amountCents: number
+  category: PaymentCategory
+  dueDate: string | null
+  recurInterval: number | null
+  recurUnit: PaymentRecurUnit | null
+  status: PaymentStatus
+  paidOn: string | null
+  paidBy: string | null
+  notes: string
+  createdAt: string
+  updatedAt: string
+  createdBy: string | null
+  next?: Payment | null
+}
+
+export interface PaymentSummary {
+  inCents: number
+  outCents: number
+  byCategory: Record<string, number>
+}
