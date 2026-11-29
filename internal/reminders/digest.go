@@ -66,6 +66,15 @@ func BuildDigest(data domain.ReminderDigestData, today string) (title, body stri
 		sections = append(sections, strings.Join(lines, "\n"))
 	}
 
+	if len(data.ExpiringWarranties) > 0 {
+		var lines []string
+		lines = append(lines, "Gwarancje (7 dni):")
+		for _, a := range data.ExpiringWarranties {
+			lines = append(lines, fmt.Sprintf("- %s (do %s)", a.Name, a.WarrantyUntil))
+		}
+		sections = append(sections, strings.Join(lines, "\n"))
+	}
+
 	if len(sections) == 0 {
 		return "", ""
 	}

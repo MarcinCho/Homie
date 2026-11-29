@@ -192,5 +192,11 @@ WHERE household_id = ? AND status = 'pending'
 	}
 	out.ExpiringDocuments = docs
 
+	warranties, err := s.calendarAssets(ctx, householdID, today, docEndDate)
+	if err != nil {
+		return domain.ReminderDigestData{}, err
+	}
+	out.ExpiringWarranties = warranties
+
 	return out, nil
 }

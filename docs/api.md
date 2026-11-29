@@ -153,6 +153,18 @@ Wszystkie cztery trasy są prywatne (sesja + `X-CSRF-Token` dla metod modyfikuj�
 
 Raz dziennie o ustawionej godzinie (strefa lokalna serwera) scheduler wysyła zaszyfrowany przegląd dnia (posiłki z kucharzem, zadania dziś + liczba zaległych, płatności `pending` dziś + suma zaległych PLN, niewrażliwe dokumenty wygasające w ciągu 7 dni). Jeśli w danym dniu nie ma żadnych pozycji, powiadomienie nie jest wysyłane.
 
+### Sprzęty
+
+Inwentarz sprzętów domowych z automatycznym wyliczaniem i śledzeniem gwarancji (wszystkie pola JSON w `camelCase`).
+
+- `GET /api/v1/assets?q=&category=&warranty_expiring_within=N` — zwraca `{"items": [Asset]}` posortowane po `name ASC`, następnie `createdAt ASC`. Parametr `q` szuka (bez rozróżniania wielkości liter ASCII) w `name` oraz `serialNumber`, `category` filtruje po kategorii (`electronics`, `appliance`, `furniture`, `garden`, `vehicle`, `hobby`, `other`), a `warranty_expiring_within` (liczba całkowita `0..365`) ogranicza wyniki do sprzętów z `warrantyUntil` między dziś a `dziś + N` dni.
+- `POST /api/v1/assets` — tworzy sprzęt (`201 Created` z obiektem `Asset`). Pola: `name` (wymagane, 1–200 znaków), opcjonalne `category` (domyślnie `other`), `purchasedOn` (`RRRR-MM-DD`), `priceCents` (`1..100000000`), `warrantyMonths` (`1..240`) **albo** `warrantyUntil` (`RRRR-MM-DD`, podanie obu daje `422`), `serialNumber` (≤100), `location` (≤100), `notes` (≤2000), `receiptDocumentId` (dokument tego gospodarstwa; dokument `sensitive` może podpiąć wyłącznie administrator — członek dostaje `403`). Gdy podano `warrantyMonths` i `purchasedOn`, serwer wylicza `warrantyUntil` z przycinaniem końca miesiąca (`warrantyMonths` bez `purchasedOn` daje `422`).
+- `GET /api/v1/assets/{id}` — szczegóły sprzętu (`200 OK` lub `404`).
+- `PATCH /api/v1/assets/{id}` — częściowa aktualizacja pól opcjonalnych (`null` czyści pola opcjonalne). Zmiana `purchasedOn` przy ustawionym `warrantyMonths` przelicza `warrantyUntil` od nowa.
+- `DELETE /api/v1/assets/{id}` — usuwa sprzęt (`204 No Content`).
+
+Pole `warrantyStatus` jest wyliczane serwerowo przy każdej odpowiedzi względem daty zegara serwera: `none` (brak `warrantyUntil`), `expired` (`warrantyUntil < dziś`), `expiring` (`dziś ≤ warrantyUntil ≤ dziś + 30 dni`), `active` (`warrantyUntil > dziś + 30 dni`). Daty gwarancji trafiają również do kanału iCal (`Gwarancja wygasa: <nazwa>`) oraz porannego przeglądu PWA (`Gwarancje (7 dni)`).
+
 ### Kody błędów
 
 | Kod | HTTP | Kiedy |

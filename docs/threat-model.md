@@ -92,7 +92,7 @@ Scenariusz:
 Co go zatrzymuje:
 
 - **256-bitowa entropia i SHA-256 w bazie**: token ma 32 bajty losowe (`base64url`), w bazie leży wyłącznie hash SHA-256 — odgadnięcie jest nieopłacalne, a dump bazy nie ujawnia działających linków.
-- **Brak danych wrażliwych**: kanał zawiera wyłącznie plan posiłków, otwarte zadania, oczekujące płatności i **niewrażliwe** terminy ważności dokumentów (`sensitive = 0`) w oknie od −14 do +120 dni. Dokumenty wrażliwe i treść plików nigdy nie trafiają do kanału.
+- **Brak danych wrażliwych**: kanał zawiera wyłącznie plan posiłków, otwarte zadania, oczekujące płatności, **niewrażliwe** terminy ważności dokumentów (`sensitive = 0`) oraz terminy gwarancji sprzętów (sprzęty nie mają flagi wrażliwej) w oknie od −14 do +120 dni. Dokumenty wrażliwe i treść plików nigdy nie trafiają do kanału.
 - **Odpowiedź `404` zamiast `401`**: błędny, cofnięty lub zrotowany token zwraca `404` (nie zdradza, czy trasa lub gospodarstwo istnieje).
 - **Natychmiastowe cofnięcie i rotacja**: administrator może w każdej chwili zrotować (`POST /api/v1/household/calendar-token`, nadpisuje stary hash) lub cofnąć token (`DELETE /api/v1/household/calendar-token`), co natychmiast odcina dostęp; operacje trafiają do audytu (`calendar_token_rotated`, `calendar_token_revoked`).
 
@@ -108,7 +108,7 @@ Scenariusz:
 Co go zatrzymuje:
 
 - **Szyfrowanie end-to-end treści (RFC 8291)**: payload powiadomienia jest szyfrowany przez Homie algorytmem `aes128gcm` kluczem publicznym urządzenia (`p256dh`) i sekretem `auth` wynegocjowanymi przez przeglądarkę. Serwis push widzi wyłącznie zaszyfrowany szyfrogram oraz adres endpointu — nie ma dostępu do treści przeglądu dnia.
-- **Brak dokumentów wrażliwych**: do przeglądu dnia trafiają wyłącznie niewrażliwe dokumenty (`sensitive = 0`), analogicznie do kanału iCal.
+- **Brak dokumentów wrażliwych**: do przeglądu dnia trafiają wyłącznie niewrażliwe dokumenty (`sensitive = 0`), analogicznie do kanału iCal. Sprzęty to dane gospodarstwa bez flagi wrażliwej; opcjonalny link `receiptDocumentId` do paragonu nie omija uprawnień modułu Dokumenty (członek nie podepnie dokumentu `sensitive` — `403`, a samo pobranie paragonu dalej przechodzi przez kontrolę dostępu Dokumentów).
 - **Charakter klucza VAPID (RFC 8292)**: klucz prywatny VAPID w tabeli `push_keys` leży w bazie jawnie, ponieważ jest to wyłącznie klucz tożsamości i uwierzytelniania nadawcy (podpis JWT ES256), a nie klucz szyfrujący dane. Jego wyciek pozwala podszyć się pod serwer przy wysyłce powiadomień na znane subskrypcje, ale **nie pozwala odszyfrować** żadnych danych użytkowników ani historycznych powiadomień. Rotacja pary kluczy VAPID unieważnia dotychczasowe subskrypcje (urządzenia muszą odnowić subskrypcję).
 
 ## Inwentarz mechanizmów (stan na Etap 1)

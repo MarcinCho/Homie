@@ -69,6 +69,12 @@ func (s *Store) CalendarFeedData(ctx context.Context, householdID, fromDate, toD
 	}
 	feed.Documents = docs
 
+	assets, err := s.calendarAssets(ctx, householdID, fromDate, toDate)
+	if err != nil {
+		return domain.CalendarFeed{}, err
+	}
+	feed.Assets = assets
+
 	return feed, nil
 }
 
@@ -187,6 +193,30 @@ ORDER BY d.valid_until ASC, d.id ASC`), householdID, fromDate, toDate)
 			return nil, err
 		}
 		out = append(out, d)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) calendarAssets(ctx context.Context, householdID, fromDate, toDate string) ([]domain.CalendarAsset, error) {
+	rows, err := s.db.QueryContext(ctx, s.db.Rebind(`
+SELECT a.id, a.name, a.warranty_until
+FROM asset a
+WHERE a.household_id = ?
+  AND a.warranty_until IS NOT NULL AND a.warranty_until <> ''
+  AND a.warranty_until >= ? AND a.warranty_until <= ?
+ORDER BY a.warranty_until ASC, a.id ASC`), householdID, fromDate, toDate)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []domain.CalendarAsset
+	for rows.Next() {
+		var a domain.CalendarAsset
+		if err := rows.Scan(&a.ID, &a.Name, &a.WarrantyUntil); err != nil {
+			return nil, err
+		}
+		out = append(out, a)
 	}
 	return out, rows.Err()
 }

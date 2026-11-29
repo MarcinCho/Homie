@@ -85,6 +85,9 @@ func TestRenderICS(t *testing.T) {
 		Documents: []domain.CalendarDocument{
 			{ID: "d1", Title: "OC samochodu\nToyota", ValidUntil: "2026-12-15"},
 		},
+		Assets: []domain.CalendarAsset{
+			{ID: "a1", Name: "Telewizor Samsung 55", WarrantyUntil: "2026-12-20"},
+		},
 	}
 
 	ics := RenderICS(feed, now)
@@ -119,6 +122,9 @@ func TestRenderICS(t *testing.T) {
 		`SUMMARY:Do zapłacenia: Czynsz (2450\,50 PLN)` + "\r\n",
 		"UID:homie-document-d1@homie\r\n",
 		`SUMMARY:Wygasa: OC samochodu\nToyota` + "\r\n",
+		"UID:homie-asset-a1@homie\r\n",
+		"DTSTART;VALUE=DATE:20261220\r\n",
+		"SUMMARY:Gwarancja wygasa: Telewizor Samsung 55\r\n",
 		"END:VCALENDAR\r\n",
 	} {
 		if !strings.Contains(unfolded, want) {

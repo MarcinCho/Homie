@@ -44,4 +44,5 @@ type ReminderDigestData struct {
 	PaymentsDueToday     []CalendarPayment
 	OverduePaymentsCents int
 	ExpiringDocuments    []CalendarDocument
+	ExpiringWarranties   []CalendarAsset
 }

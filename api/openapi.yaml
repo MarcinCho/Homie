@@ -1608,6 +1608,108 @@ paths:
         "204": { description: Revoked }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/assets:
+    get:
+      summary: List household assets
+      security: [{ session: [] }]
+      parameters:
+        - name: q
+          in: query
+          schema: { type: string }
+        - name: category
+          in: query
+          schema: { type: string, enum: [electronics, appliance, furniture, garden, vehicle, hobby, other] }
+        - name: warranty_expiring_within
+          in: query
+          schema: { type: integer, minimum: 0, maximum: 365 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Asset" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+    post:
+      summary: Create a household asset
+      security: [{ session: [], csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetCreateInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Asset" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/assets/{id}:
+    get:
+      summary: Get a household asset
+      security: [{ session: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Asset" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      summary: Update a household asset
+      security: [{ session: [], csrf: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetPatchInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Asset" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+    delete:
+      summary: Delete a household asset
+      security: [{ session: [], csrf: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Csrf" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /api/v1/calendar/{token}.ics:
     get:
       summary: Public iCal feed for the household matching the token
@@ -2509,3 +2611,49 @@ components:
           properties:
             p256dh: { type: string }
             auth: { type: string }
+    Asset:
+      type: object
+      required: [id, name, category, purchasedOn, priceCents, warrantyMonths, warrantyUntil, warrantyStatus, serialNumber, location, notes, receiptDocumentId, createdAt, updatedAt, createdBy]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        category: { type: string, enum: [electronics, appliance, furniture, garden, vehicle, hobby, other] }
+        purchasedOn: { type: string, format: date, nullable: true }
+        priceCents: { type: integer, nullable: true }
+        warrantyMonths: { type: integer, nullable: true }
+        warrantyUntil: { type: string, format: date, nullable: true }
+        warrantyStatus: { type: string, enum: [none, expired, expiring, active] }
+        serialNumber: { type: string, nullable: true }
+        location: { type: string, nullable: true }
+        notes: { type: string }
+        receiptDocumentId: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        createdBy: { type: string, nullable: true }
+    AssetCreateInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        category: { type: string, enum: [electronics, appliance, furniture, garden, vehicle, hobby, other] }
+        purchasedOn: { type: string, format: date, nullable: true }
+        priceCents: { type: integer, minimum: 1, maximum: 100000000, nullable: true }
+        warrantyMonths: { type: integer, minimum: 1, maximum: 240, nullable: true }
+        warrantyUntil: { type: string, format: date, nullable: true }
+        serialNumber: { type: string, maxLength: 100, nullable: true }
+        location: { type: string, maxLength: 100, nullable: true }
+        notes: { type: string, maxLength: 2000 }
+        receiptDocumentId: { type: string, nullable: true }
+    AssetPatchInput:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        category: { type: string, enum: [electronics, appliance, furniture, garden, vehicle, hobby, other] }
+        purchasedOn: { type: string, format: date, nullable: true }
+        priceCents: { type: integer, minimum: 1, maximum: 100000000, nullable: true }
+        warrantyMonths: { type: integer, minimum: 1, maximum: 240, nullable: true }
+        warrantyUntil: { type: string, format: date, nullable: true }
+        serialNumber: { type: string, maxLength: 100, nullable: true }
+        location: { type: string, maxLength: 100, nullable: true }
+        notes: { type: string, maxLength: 2000, nullable: true }
+        receiptDocumentId: { type: string, nullable: true }

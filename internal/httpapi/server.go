@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"mealplan/internal/assets"
 	"mealplan/internal/assistant"
 	"mealplan/internal/auth"
 	"mealplan/internal/calendar"
@@ -36,6 +37,7 @@ type Deps struct {
 	MealPrep    *mealprep.Service
 	Tasks       *tasks.Service
 	Payments    *finance.Service
+	Assets      *assets.Service
 	Importer    Importer
 	Assistant   *assistant.Service
 	Documents   *documents.Service
@@ -163,6 +165,11 @@ func (s *Server) routes() []route {
 		{"GET /api/v1/payments/{id}", s.private(s.handleGetPayment)},
 		{"PATCH /api/v1/payments/{id}", s.private(s.handlePatchPayment)},
 		{"DELETE /api/v1/payments/{id}", s.private(s.handleDeletePayment)},
+		{"GET /api/v1/assets", s.private(s.handleListAssets)},
+		{"POST /api/v1/assets", s.private(s.handleCreateAsset)},
+		{"GET /api/v1/assets/{id}", s.private(s.handleGetAsset)},
+		{"PATCH /api/v1/assets/{id}", s.private(s.handlePatchAsset)},
+		{"DELETE /api/v1/assets/{id}", s.private(s.handleDeleteAsset)},
 		{"GET /api/v1/household/calendar-token", s.private(s.handleGetCalendarToken)},
 		{"POST /api/v1/household/calendar-token", s.private(s.handleRotateCalendarToken)},
 		{"DELETE /api/v1/household/calendar-token", s.private(s.handleRevokeCalendarToken)},
