@@ -12,7 +12,7 @@ Co dostajesz: przepisy (także z importu), tygodniowy plan (kto gotuje i na ile 
 Gotowy obraz w rejestrze jeszcze nie istnieje, dlatego obraz budujesz lokalnie z tego repozytorium. Pierwsze budowanie trwa kilka minut.
 
 ```bash
-git clone https://github.com/MarcinCho/mealplan.git
+git clone https://github.com/MarcinCho/Homie.git
 cd mealplan
 ```
 

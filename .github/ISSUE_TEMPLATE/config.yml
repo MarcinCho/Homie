@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
   - name: Zgłoszenie podatności (prywatnie)
-    url: https://github.com/MarcinCho/mealplan/security/advisories/new
+    url: https://github.com/MarcinCho/Homie/security/advisories/new
     about: Nie zgłaszaj luk bezpieczeństwa w publicznym issue. Użyj prywatnego zgłoszenia.

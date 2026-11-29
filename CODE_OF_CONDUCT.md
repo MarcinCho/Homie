@@ -38,7 +38,7 @@ This Code of Conduct applies within all community spaces, and also applies when 
 
 ## Enforcement
 
-Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the community leaders responsible for enforcement through a private channel on GitHub: use the private reporting form at https://github.com/MarcinCho/mealplan/security/advisories/new (mark the report as a Code of Conduct matter), or send a direct message to the maintainer, MarcinCho, via GitHub. All complaints will be reviewed and investigated promptly and fairly.
+Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the community leaders responsible for enforcement through a private channel on GitHub: use the private reporting form at https://github.com/MarcinCho/Homie/security/advisories/new (mark the report as a Code of Conduct matter), or send a direct message to the maintainer, MarcinCho, via GitHub. All complaints will be reviewed and investigated promptly and fairly.
 
 All community leaders are obligated to respect the privacy and security of the reporter of any incident.
 

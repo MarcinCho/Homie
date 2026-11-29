@@ -1,6 +1,6 @@
 # Homie
 
-[![ci](https://github.com/MarcinCho/mealplan/actions/workflows/ci.yml/badge.svg)](https://github.com/MarcinCho/mealplan/actions/workflows/ci.yml)
+[![ci](https://github.com/MarcinCho/Homie/actions/workflows/ci.yml/badge.svg)](https://github.com/MarcinCho/Homie/actions/workflows/ci.yml)
 [![Licencja: MIT](https://img.shields.io/badge/licencja-MIT-blue.svg)](LICENSE)
 
 Homie (dawniej Mealplan) to platforma HomeOps: zarządzanie domem jak projektem. Moduł **Jedzenie** to w pełni działający Mealplan — przepisy, plan tygodnia, lista zakupów, spiżarnia, meal prep i kalorie; kolejne moduły (Dokumenty, Zadania, Płatności, Kalendarz) powstaną w następnych etapach. Działa w przeglądarce na telefonie i komputerze, na własnym serwerze (selfhost), z bazą SQLite w jednym pliku (albo w Postgresie).
@@ -53,6 +53,7 @@ Funkcje:
 
 Dla programistów:
 - [Architektura](docs/architecture.md)
+- [Plan platformy Homie](docs/platform-plan.md)
 - [API](docs/api.md)
 - [Współpraca](CONTRIBUTING.md)
 

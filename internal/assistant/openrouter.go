@@ -31,7 +31,7 @@ const (
 	callTimeout = 60 * time.Second
 	maxResponse = 1 << 20
 	maxDetail   = 200
-	referer     = "https://github.com/MarcinCho/mealplan"
+	referer     = "https://github.com/MarcinCho/Homie"
 )
 
 var (

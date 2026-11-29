@@ -8,7 +8,7 @@ Projekt jest przed wersją 1.0. Poprawki bezpieczeństwa trafiają tylko do najn
 
 Nie zgłaszaj podatności w publicznym issue. Użyj prywatnego zgłoszenia GitHub (Security advisories):
 
-https://github.com/MarcinCho/mealplan/security/advisories/new
+https://github.com/MarcinCho/Homie/security/advisories/new
 
 (Na stronie repozytorium: Security, Report a vulnerability.)
 
