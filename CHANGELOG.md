@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Kanał iCal — backend (Etap 5b)
+
+- **Migracja `0016_calendar_token.sql`**: tabela `calendar_token` (jeden hash SHA-256 tokenu per gospodarstwo, rotacja przez nadpisanie wiersza).
+- **Generator RFC 5545 (`internal/calendar`)**: eksport całodniowych zdarzeń (`DTSTART;VALUE=DATE`) w oknie od dziś − 14 dni do dziś + 120 dni — posiłki z planu (ze slotem i kucharzem), otwarte zadania z terminem, płatności `pending` z terminem oraz wyłącznie niewrażliwe dokumenty (`sensitive = 0`) z `valid_until`; poprawne escapowanie `SUMMARY`, końce linii CRLF i zawijanie linii >75 oktetów bez rozcinania znaków UTF-8.
+- **API admina i kanał publiczny**: `GET/POST/DELETE /api/v1/household/calendar-token` (tylko administrator, audyt `calendar_token_rotated` / `calendar_token_revoked`) oraz publiczna trasa `GET /api/v1/calendar/{token}.ics` (`text/calendar; charset=utf-8`, `Cache-Control: no-store`, `404` dla błędnego/cofniętego tokenu); zaktualizowano `api/openapi.yaml`, `docs/api.md` i `docs/threat-model.md`.
+
 ### Dokumenty (Sejf) — backend (Etap 2)
 
 - **Moduł Dokumenty (backend)**: dokument = plik (PDF/JPEG/PNG do 25 MB) plus metadane (tytuł, kategoria, wystawca, numer, daty wystawienia i okres ważności, notatka, do 10 tagów). Nowe trasy pod `/api/v1/documents` (lista z filtrami `q`/`category`/`expiring_within`, upload `multipart/form-data`, szczegóły, pobieranie pliku, zmiana metadanych `PATCH`, usuwanie); specyfikacja w `api/openapi.yaml`. Frontend modułu to następny etap.

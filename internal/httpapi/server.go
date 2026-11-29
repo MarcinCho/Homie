@@ -5,10 +5,12 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"mealplan/internal/assistant"
 	"mealplan/internal/auth"
+	"mealplan/internal/calendar"
 	"mealplan/internal/config"
 	"mealplan/internal/documents"
 	"mealplan/internal/finance"
@@ -36,6 +38,7 @@ type Deps struct {
 	Importer    Importer
 	Assistant   *assistant.Service
 	Documents   *documents.Service
+	Calendar    *calendar.Service
 	HealthCheck func(context.Context) error
 }
 
@@ -158,6 +161,10 @@ func (s *Server) routes() []route {
 		{"GET /api/v1/payments/{id}", s.private(s.handleGetPayment)},
 		{"PATCH /api/v1/payments/{id}", s.private(s.handlePatchPayment)},
 		{"DELETE /api/v1/payments/{id}", s.private(s.handleDeletePayment)},
+		{"GET /api/v1/household/calendar-token", s.private(s.handleGetCalendarToken)},
+		{"POST /api/v1/household/calendar-token", s.private(s.handleRotateCalendarToken)},
+		{"DELETE /api/v1/household/calendar-token", s.private(s.handleRevokeCalendarToken)},
+		{"GET /api/v1/calendar/{token}.ics", http.HandlerFunc(s.handleCalendarFeed)},
 	}
 }
 
@@ -174,7 +181,7 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.handleHealthz)
 	for _, r := range s.routes() {
-		mux.Handle(r.pattern, r.handler)
+		mux.Handle(strings.TrimSuffix(r.pattern, ".ics"), r.handler)
 	}
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "no such API endpoint")

@@ -77,6 +77,10 @@ Wszystkie trasy wymagają sesji, a metody modyfikujące także `X-CSRF-Token`. W
 | `GET /payments`, `POST /payments` | lista płatności (domyślnie `status=pending`; filtry `status`, `direction`, `category`, `due_before`, `overdue`) i dodanie płatności (`title`, `direction`, `amountCents`, opcjonalnie `category`, `dueDate`, `recurInterval`, `recurUnit`, `notes`) |
 | `GET/PATCH/DELETE /payments/{id}` | odczyt, częściowa zmiana (oznaczenie cyklicznej jako `paid` tworzy następną instancję `pending` w `next`; `pending` czyści `paidOn`/`paidBy`) i usunięcie płatności |
 | `GET /payments/summary?month=YYYY-MM` | bilans miesiąca z opłaconych pozycji (`paidOn`): `{"inCents", "outCents", "byCategory"}` |
+| `GET /household/calendar-token` | stan tokenu kanału iCal (admin): `{"active": true\|false}` (bez samego tokenu) |
+| `POST /household/calendar-token` | wygenerowanie lub rotacja tokenu kanału iCal (admin): zwraca jednorazowo `{"token", "feedPath"}` i unieważnia poprzedni token |
+| `DELETE /household/calendar-token` | cofnięcie tokenu kanału iCal (admin), `204` |
+| `GET /calendar/{token}.ics` | publiczny kanał iCal (`text/calendar; charset=utf-8`), bez sesji i ciastek; błędny lub cofnięty token zwraca `404` |
 
 Wywołania modelu (`test`, `ingredients`, `duplicates`) mają wspólny z importem limit 10 na minutę na użytkownika i mogą trwać do 60 s. Błędy asystenta: `409 assistant_not_configured` (brak klucza), `502 assistant_bad_key` (klucz odrzucony), `502 assistant_no_credit` (brak środków na koncie), `502 assistant_bad_model` (OpenRouter nie zna modelu albo model nie obsługuje odpowiedzi JSON), `502 assistant_unavailable` (OpenRouter niedostępny albo odpowiedź nie do użycia).
 
@@ -127,6 +131,16 @@ Dokument to plik (PDF/JPEG/PNG do 25 MB) plus metadane. Treść pliku jest szyfr
 - Typ pliku jest rozpoznawany wyłącznie po treści (deklaracja klienta jest ignorowana): obrazy są zapisywane od nowa bez EXIF/GPS, PDF przechodzi bez zmian (metadane PDF zostają — świadome ograniczenie).
 - Dokument `sensitive` widzi i usuwa wyłącznie administrator; dla członka zachowuje się jak nieistniejący (`404`). Zmiana flagi `sensitive` (upload albo PATCH) poza administracją daje `403`.
 - Szczegóły i pobranie pliku zapisują zdarzenia audytu (`document_opened`, `document_downloaded`); lista — nie.
+
+### Kalendarz (iCal)
+
+- Trasy zarządzania tokenem (`/household/calendar-token`) są dostępne wyłącznie dla administratora (`403` dla członka) i wymagają `X-CSRF-Token` przy `POST` i `DELETE`. Operacje zapisują zdarzenia audytu `calendar_token_rotated` i `calendar_token_revoked`.
+- `POST /household/calendar-token` generuje losowy 256-bitowy token (`base64url`, 43 znaki) i zwraca go **jednorazowo** wraz ze ścieżką `feedPath` (`/api/v1/calendar/<token>.ics`). W bazie zapisywany jest wyłącznie hash SHA-256.
+- `GET /calendar/{token}.ics` to trasa publiczna (do subskrypcji w Google Calendar, Apple Calendar itp.) zwracająca `text/calendar; charset=utf-8` (RFC 5545, końce linii CRLF, zawijanie linii >75 oktetów, zdarzenia całodniowe `DTSTART;VALUE=DATE`) z nagłówkiem `Cache-Control: no-store`.
+- **Zakres i ograniczenia**:
+  - okno czasowe: od **dziś − 14 dni** do **dziś + 120 dni**;
+  - zawiera: posiłki z planu (z nazwą kucharza), otwarte zadania z terminem, płatności `pending` z terminem oraz **wyłącznie niewrażliwe** dokumenty (`sensitive = 0`) z `validUntil` w oknie (dokumenty wrażliwe nigdy nie trafiają do kanału);
+  - **token daje pełny odczyt wszystkich nie-wrażliwych danych gospodarstwa w tym oknie** — traktuj adres URL kanału jak hasło; w razie wycieku użyj rotacji (`POST`) lub cofnięcia (`DELETE`).
 
 ### Kody błędów
 
