@@ -80,11 +80,13 @@ func (s *Store) UserByID(ctx context.Context, id string) (domain.User, error) {
 func (s *Store) HouseholdByID(ctx context.Context, id string) (domain.Household, error) {
 	var h domain.Household
 	var created int64
-	err := s.db.QueryRowContext(ctx, s.db.Rebind(`SELECT id, name, created_at FROM household WHERE id = ?`), id).
-		Scan(&h.ID, &h.Name, &created)
+	var disabled int
+	err := s.db.QueryRowContext(ctx, s.db.Rebind(`SELECT id, name, created_at, disabled FROM household WHERE id = ?`), id).
+		Scan(&h.ID, &h.Name, &created, &disabled)
 	if err != nil {
 		return domain.Household{}, mapErr(err)
 	}
+	h.Disabled = disabled != 0
 	h.CreatedAt = fromTS(created)
 	return h, nil
 }

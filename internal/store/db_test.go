@@ -32,14 +32,14 @@ func TestMigrateIsIdempotentAndCreatesTables(t *testing.T) {
 	if err := db.Migrate(ctx); err != nil {
 		t.Fatalf("second migrate: %v", err)
 	}
-	for _, table := range []string{"household", "app_user", "membership", "invite", "session", "audit_event", "document", "task", "payment", "calendar_token", "reminder_settings", "push_subscription", "push_keys", "asset"} {
+	for _, table := range []string{"household", "app_user", "membership", "invite", "session", "audit_event", "document", "task", "payment", "calendar_token", "reminder_settings", "push_subscription", "push_keys", "asset", "pending_registration", "password_reset"} {
 		var n int
 		if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM "+table).Scan(&n); err != nil {
 			t.Errorf("table %s: %v", table, err)
 		}
 	}
 	var applied int
-	if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM schema_migrations").Scan(&applied); err != nil || applied != 20 {
+	if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM schema_migrations").Scan(&applied); err != nil || applied != 22 {
 		t.Fatalf("schema_migrations: n=%d err=%v", applied, err)
 	}
 }

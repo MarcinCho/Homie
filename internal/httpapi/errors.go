@@ -42,6 +42,10 @@ func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, http.StatusTooManyRequests, "rate_limited", "too many attempts, try again later")
 	case errors.Is(err, auth.ErrInvalidCredentials):
 		writeError(w, http.StatusUnauthorized, "invalid_credentials", "invalid login or password")
+	case errors.Is(err, auth.ErrWrongPassword):
+		writeError(w, http.StatusForbidden, "invalid_credentials", "current password is invalid")
+	case errors.Is(err, auth.ErrHouseholdDisabled):
+		writeError(w, http.StatusForbidden, "household_disabled", "this household has been disabled")
 	case errors.Is(err, auth.ErrUnauthenticated):
 		writeError(w, http.StatusUnauthorized, "unauthenticated", "authentication required")
 	case errors.Is(err, auth.ErrForbidden):
@@ -50,6 +54,14 @@ func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, http.StatusConflict, "last_admin", "the household must keep at least one admin")
 	case errors.Is(err, auth.ErrSetupDone):
 		writeError(w, http.StatusConflict, "setup_done", "setup has already been completed")
+	case errors.Is(err, auth.ErrRegistrationClosed):
+		writeError(w, http.StatusConflict, "registration_closed", "registration is closed")
+	case errors.Is(err, auth.ErrEmailUnavailable):
+		writeError(w, http.StatusConflict, "email_unavailable", "email delivery is not configured")
+	case errors.Is(err, auth.ErrRegisterTokenInvalid):
+		writeError(w, http.StatusGone, "register_token_invalid", "verification token is invalid or expired")
+	case errors.Is(err, auth.ErrResetTokenInvalid):
+		writeError(w, http.StatusGone, "reset_token_invalid", "reset token is invalid, used or expired")
 	case errors.Is(err, auth.ErrInviteInvalid):
 		writeError(w, http.StatusNotFound, "invite_invalid", "invite is invalid, used or expired")
 	case errors.Is(err, auth.ErrLoginTaken):

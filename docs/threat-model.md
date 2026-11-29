@@ -111,6 +111,19 @@ Co go zatrzymuje:
 - **Brak dokumentów wrażliwych**: do przeglądu dnia trafiają wyłącznie niewrażliwe dokumenty (`sensitive = 0`), analogicznie do kanału iCal. Sprzęty to dane gospodarstwa bez flagi wrażliwej; opcjonalny link `receiptDocumentId` do paragonu nie omija uprawnień modułu Dokumenty (członek nie podepnie dokumentu `sensitive` — `403`, a samo pobranie paragonu dalej przechodzi przez kontrolę dostępu Dokumentów).
 - **Charakter klucza VAPID (RFC 8292)**: klucz prywatny VAPID w tabeli `push_keys` leży w bazie jawnie, ponieważ jest to wyłącznie klucz tożsamości i uwierzytelniania nadawcy (podpis JWT ES256), a nie klucz szyfrujący dane. Jego wyciek pozwala podszyć się pod serwer przy wysyłce powiadomień na znane subskrypcje, ale **nie pozwala odszyfrować** żadnych danych użytkowników ani historycznych powiadomień. Rotacja pary kluczy VAPID unieważnia dotychczasowe subskrypcje (urządzenia muszą odnowić subskrypcję).
 
+### 8. Rejestrator z otwartego internetu (tryb `hosted`, rejestracja `open`)
+
+Scenariusz:
+
+1. Bot lub atakujący z otwartego internetu masowo wysyła żądania `POST /api/v1/auth/register` lub `POST /api/v1/auth/forgot`, próbując zaśmiecić bazę oczekującymi rejestracjami, wykryć istniejące konta albo wysyłać spam przez serwer SMTP.
+
+Co go zatrzymuje:
+
+- **SMTP jako warunek trybu `open`**: bez skonfigurowanego `HOMIE_SMTP_HOST` i `HOMIE_SMTP_FROM` rejestracja `open` i reset hasła zwracają `409 email_unavailable`.
+- **Rate limity per IP** (zaufane proxy przez `HOMIE_TRUSTED_PROXIES`, parsowanie `X-Forwarded-For` od prawej): `register` 10/min, `forgot` 5/min, `verify`/`reset` 20/min.
+- **Anty-enumeracja**: `register` i `forgot` zawsze zwracają `202`; przy duplikacie w `pending_registration` drugi e-mail jest po cichu tłumiony, a przy istniejącym koncie w `app_user` wysyłany jest wyłącznie alert do właściciela konta.
+- **Izolacja tabeli i automatyczny purge**: niezweryfikowane rejestracje trafiają do `pending_registration` (nie tworzą wierszy w `app_user` ani `household`), a pętla `PurgeExpired` co godzinę usuwa przeterminowane wiersze `pending_registration` (TTL 24 h) oraz zużyte/wygasłe tokeny `password_reset` (TTL 1 h).
+
 ## Inwentarz mechanizmów (stan na Etap 1)
 
 | Mechanizm | Gdzie | Nota |

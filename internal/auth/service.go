@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"log/slog"
 	"regexp"
 	"runtime"
 	"strings"
@@ -11,17 +13,24 @@ import (
 	"unicode/utf8"
 
 	"mealplan/internal/domain"
+	"mealplan/internal/mail"
 	"mealplan/internal/store"
 )
 
 var (
-	ErrInvalidCredentials = errors.New("auth: invalid credentials")
-	ErrUnauthenticated    = errors.New("auth: unauthenticated")
-	ErrForbidden          = errors.New("auth: forbidden")
-	ErrSetupDone          = errors.New("auth: setup already done")
-	ErrInviteInvalid      = errors.New("auth: invite invalid")
-	ErrLoginTaken         = errors.New("auth: login taken")
-	ErrInvalidInput       = errors.New("auth: invalid input")
+	ErrInvalidCredentials   = errors.New("auth: invalid credentials")
+	ErrUnauthenticated      = errors.New("auth: unauthenticated")
+	ErrForbidden            = errors.New("auth: forbidden")
+	ErrSetupDone            = errors.New("auth: setup already done")
+	ErrInviteInvalid        = errors.New("auth: invite invalid")
+	ErrLoginTaken           = errors.New("auth: login taken")
+	ErrInvalidInput         = errors.New("auth: invalid input")
+	ErrRegistrationClosed   = errors.New("auth: registration closed")
+	ErrEmailUnavailable     = errors.New("auth: email unavailable")
+	ErrRegisterTokenInvalid = errors.New("auth: register token invalid")
+	ErrResetTokenInvalid    = errors.New("auth: reset token invalid")
+	ErrWrongPassword        = errors.New("auth: wrong current password")
+	ErrHouseholdDisabled    = errors.New("auth: household disabled")
 )
 
 type RateLimitedError struct{ RetryAfter time.Duration }
@@ -29,16 +38,22 @@ type RateLimitedError struct{ RetryAfter time.Duration }
 func (e *RateLimitedError) Error() string { return "auth: rate limited" }
 
 type Config struct {
-	SessionIdle time.Duration
-	SessionMax  time.Duration
-	InviteTTL   time.Duration
-	Hasher      Hasher
+	SessionIdle      time.Duration
+	SessionMax       time.Duration
+	InviteTTL        time.Duration
+	RegisterTTL      time.Duration
+	ResetTTL         time.Duration
+	RegistrationOpen bool
+	Mailer           mail.Mailer
+	Log              *slog.Logger
+	Hasher           Hasher
 }
 
 type Service struct {
 	st           *store.Store
 	cfg          Config
 	now          func() time.Time
+	log          *slog.Logger
 	loginLimiter *Limiter
 	ipLimiter    *Limiter
 	verify       func(password, encoded string) (bool, error)
@@ -51,12 +66,16 @@ func NewService(st *store.Store, cfg Config, now func() time.Time) (*Service, er
 	if now == nil {
 		now = time.Now
 	}
+	log := cfg.Log
+	if log == nil {
+		log = slog.New(slog.NewTextHandler(io.Discard, nil))
+	}
 	dummy, err := cfg.Hasher.Hash("timing-equalization-password")
 	if err != nil {
 		return nil, err
 	}
 	return &Service{
-		st: st, cfg: cfg, now: now,
+		st: st, cfg: cfg, now: now, log: log,
 		loginLimiter: NewLimiter(now, 5),
 		ipLimiter:    NewLimiter(now, 30),
 		dummyHash:    dummy,
@@ -93,13 +112,13 @@ type InviteInfo struct {
 	ExpiresAt     time.Time
 }
 
-var loginRe = regexp.MustCompile(`^[a-z0-9._-]{3,64}$`)
+var loginRe = regexp.MustCompile(`^[a-z0-9._+@-]{3,64}$`)
 
 func normalizeLogin(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
 
 func validateProfile(login, displayName string) error {
 	if !loginRe.MatchString(login) {
-		return fmt.Errorf("%w: login must be 3 to 64 characters of a-z, 0-9, '.', '_' or '-'", ErrInvalidInput)
+		return fmt.Errorf("%w: login must be 3 to 64 characters of a-z, 0-9, '.', '_', '+', '@' or '-'", ErrInvalidInput)
 	}
 	if n := utf8.RuneCountInString(strings.TrimSpace(displayName)); n < 1 || n > 64 {
 		return fmt.Errorf("%w: display name must be 1 to 64 characters", ErrInvalidInput)
@@ -276,6 +295,9 @@ func (s *Service) Authenticate(ctx context.Context, rawToken string) (Principal,
 	hh, err := s.st.HouseholdByID(ctx, sess.HouseholdID)
 	if err != nil {
 		return Principal{}, err
+	}
+	if hh.Disabled {
+		return Principal{}, ErrHouseholdDisabled
 	}
 	if now.Sub(sess.LastSeen) > time.Minute {
 		_ = s.st.TouchSession(ctx, sess.ID, now)
@@ -479,5 +501,214 @@ func (s *Service) RemoveMember(ctx context.Context, p Principal, userID string) 
 		return err
 	}
 	s.audit(ctx, p.HouseholdID, p.UserID, "member_removed", "user="+userID)
+	return nil
+}
+
+func (s *Service) registerTTL() time.Duration {
+	if s.cfg.RegisterTTL > 0 {
+		return s.cfg.RegisterTTL
+	}
+	return 24 * time.Hour
+}
+
+func (s *Service) resetTTL() time.Duration {
+	if s.cfg.ResetTTL > 0 {
+		return s.cfg.ResetTTL
+	}
+	return time.Hour
+}
+
+// Register creates a pending registration and sends a verification email when registration is open.
+// For existing accounts or active pending registrations it still returns nil (anti-enumeration).
+func (s *Service) Register(ctx context.Context, in SetupInput, baseURL string) error {
+	if !s.cfg.RegistrationOpen {
+		return ErrRegistrationClosed
+	}
+	if s.cfg.Mailer == nil {
+		return ErrEmailUnavailable
+	}
+	login := normalizeLogin(in.Login)
+	if err := validateProfile(login, in.DisplayName); err != nil {
+		return err
+	}
+	name, err := householdName(in.HouseholdName)
+	if err != nil {
+		return err
+	}
+	if err := ValidatePassword(in.Password); err != nil {
+		return err
+	}
+
+	u, err := s.st.UserByLogin(ctx, login)
+	if err == nil {
+		subj, body := mail.DuplicateAlertMessage(u.Login)
+		if sendErr := s.cfg.Mailer.Send(ctx, u.Login, subj, body); sendErr != nil {
+			s.log.Warn("send duplicate registration alert failed", "userId", u.ID, "err", sendErr)
+			s.audit(ctx, "", u.ID, domain.AuditEmailSendFailed, "kind=register_duplicate,login="+u.Login)
+		}
+		return nil
+	}
+	if !errors.Is(err, store.ErrNotFound) {
+		return err
+	}
+
+	hash, err := s.hashPassword(ctx, in.Password)
+	if err != nil {
+		return err
+	}
+	raw, tokenHash, err := NewToken()
+	if err != nil {
+		return err
+	}
+	now := s.now()
+	pending := domain.PendingRegistration{
+		Login:         login,
+		PasswordHash:  hash,
+		HouseholdName: name,
+		DisplayName:   strings.TrimSpace(in.DisplayName),
+		TokenHash:     tokenHash,
+		ExpiresAt:     now.Add(s.registerTTL()),
+		CreatedAt:     now,
+	}
+	if err := s.st.CreatePendingRegistration(ctx, pending, now); err != nil {
+		if errors.Is(err, store.ErrConflict) {
+			return nil // active pending registration exists; silently suppress duplicate email
+		}
+		return err
+	}
+	s.audit(ctx, "", "", domain.AuditRegisterRequested, "login="+login)
+
+	subj, body := mail.VerificationMessage(baseURL, raw)
+	if sendErr := s.cfg.Mailer.Send(ctx, login, subj, body); sendErr != nil {
+		s.log.Warn("send verification email failed", "login", login, "err", sendErr)
+		s.audit(ctx, "", "", domain.AuditEmailSendFailed, "kind=register,login="+login)
+	}
+	return nil
+}
+
+// VerifyRegistration consumes a verification token, creates the household + admin + session.
+func (s *Service) VerifyRegistration(ctx context.Context, rawToken string) (SessionGrant, Principal, error) {
+	if strings.TrimSpace(rawToken) == "" {
+		return SessionGrant{}, Principal{}, ErrRegisterTokenInvalid
+	}
+	hid, uid := NewID(), NewID()
+	p, err := s.st.CompleteRegistration(ctx, HashToken(rawToken), hid, uid, s.now())
+	if err != nil {
+		switch {
+		case errors.Is(err, store.ErrNotFound):
+			return SessionGrant{}, Principal{}, ErrRegisterTokenInvalid
+		case errors.Is(err, store.ErrConflict):
+			return SessionGrant{}, Principal{}, ErrLoginTaken
+		default:
+			return SessionGrant{}, Principal{}, err
+		}
+	}
+	s.audit(ctx, hid, uid, domain.AuditRegisterCompleted, "login="+p.Login)
+	g, err := s.startSession(ctx, uid)
+	if err != nil {
+		return SessionGrant{}, Principal{}, err
+	}
+	return g, Principal{
+		UserID:        uid,
+		Login:         p.Login,
+		DisplayName:   p.DisplayName,
+		HouseholdID:   hid,
+		HouseholdName: p.HouseholdName,
+		CSRFToken:     g.CSRFToken,
+		Role:          domain.RoleAdmin,
+	}, nil
+}
+
+// ChangePassword updates the authenticated user's password without invalidating existing sessions.
+func (s *Service) ChangePassword(ctx context.Context, p Principal, currentPassword, newPassword string) error {
+	if err := ValidatePassword(newPassword); err != nil {
+		return err
+	}
+	u, err := s.st.UserByID(ctx, p.UserID)
+	if err != nil {
+		return err
+	}
+	ok := false
+	if utf8.RuneCountInString(currentPassword) <= MaxPasswordLen {
+		match, verr := s.verifyPassword(ctx, currentPassword, u.PasswordHash)
+		if verr != nil && ctx.Err() != nil {
+			return ctx.Err()
+		}
+		ok = verr == nil && match
+	}
+	if !ok {
+		return ErrWrongPassword
+	}
+	newHash, err := s.hashPassword(ctx, newPassword)
+	if err != nil {
+		return err
+	}
+	if err := s.st.SetUserPassword(ctx, p.UserID, newHash); err != nil {
+		return err
+	}
+	s.audit(ctx, p.HouseholdID, p.UserID, domain.AuditPasswordChanged, "")
+	return nil
+}
+
+// ForgotPassword creates a password reset token and emails it when the login exists.
+// Always returns nil when SMTP is configured (anti-enumeration).
+func (s *Service) ForgotPassword(ctx context.Context, rawLogin, baseURL string) error {
+	if s.cfg.Mailer == nil {
+		return ErrEmailUnavailable
+	}
+	login := normalizeLogin(rawLogin)
+	if login == "" || utf8.RuneCountInString(login) > 64 {
+		return nil
+	}
+	u, err := s.st.UserByLogin(ctx, login)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	raw, hash, err := NewToken()
+	if err != nil {
+		return err
+	}
+	now := s.now()
+	if err := s.st.CreatePasswordReset(ctx, domain.PasswordReset{
+		ID:        NewID(),
+		UserID:    u.ID,
+		TokenHash: hash,
+		ExpiresAt: now.Add(s.resetTTL()),
+	}); err != nil {
+		return err
+	}
+	s.audit(ctx, "", u.ID, domain.AuditResetRequested, "login="+u.Login)
+
+	subj, body := mail.ResetMessage(baseURL, raw)
+	if sendErr := s.cfg.Mailer.Send(ctx, u.Login, subj, body); sendErr != nil {
+		s.log.Warn("send reset email failed", "userId", u.ID, "err", sendErr)
+		s.audit(ctx, "", u.ID, domain.AuditEmailSendFailed, "kind=reset,login="+u.Login)
+	}
+	return nil
+}
+
+// ResetPassword consumes a reset token, sets the new password, and invalidates all user sessions.
+func (s *Service) ResetPassword(ctx context.Context, rawToken, newPassword string) error {
+	if err := ValidatePassword(newPassword); err != nil {
+		return err
+	}
+	if strings.TrimSpace(rawToken) == "" {
+		return ErrResetTokenInvalid
+	}
+	newHash, err := s.hashPassword(ctx, newPassword)
+	if err != nil {
+		return err
+	}
+	uid, err := s.st.CompletePasswordReset(ctx, HashToken(rawToken), newHash, s.now())
+	if errors.Is(err, store.ErrNotFound) {
+		return ErrResetTokenInvalid
+	}
+	if err != nil {
+		return err
+	}
+	s.audit(ctx, "", uid, domain.AuditResetCompleted, "")
 	return nil
 }

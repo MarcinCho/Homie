@@ -19,8 +19,29 @@ const (
 	ModeHosted   Mode = "hosted"
 )
 
+type RegistrationMode string
+
+const (
+	RegistrationClosed RegistrationMode = "closed"
+	RegistrationOpen   RegistrationMode = "open"
+)
+
+type SMTPConfig struct {
+	Host string
+	Port int
+	User string
+	Pass string
+	From string
+}
+
+// Configured reports whether SMTP has the minimum required fields (host and from).
+func (s SMTPConfig) Configured() bool {
+	return strings.TrimSpace(s.Host) != "" && strings.TrimSpace(s.From) != ""
+}
+
 type Config struct {
 	Mode         Mode
+	Registration RegistrationMode
 	Addr         string
 	DBDriver     string // "sqlite" or "postgres"
 	DBDSN        string
@@ -35,6 +56,7 @@ type Config struct {
 	SecretKey      []byte
 	MasterKey      string // HOMIE_MASTER_KEY: base64 klucza KEK (dokładnie 32 B po dekodowaniu)
 	MasterKeyFile  string // HOMIE_MASTER_KEY_FILE: plik z base64 klucza KEK
+	SMTP           SMTPConfig
 }
 
 // Nazwa pliku bazy zachowuje starą nazwę projektu: zmiana na homie.db utworzyłaby
@@ -44,18 +66,26 @@ const defaultSQLiteDSN = "file:mealplan.db?_pragma=foreign_keys(1)&_pragma=busy_
 func Load(getenv func(string) string) (Config, error) {
 	c := Config{
 		Mode:         ModeSelfhost,
+		Registration: RegistrationClosed,
 		Addr:         ":8080",
 		DBDriver:     "sqlite",
 		DBDSN:        defaultSQLiteDSN,
 		CookieSecure: true,
 		SessionIdle:  7 * 24 * time.Hour,
 		SessionMax:   30 * 24 * time.Hour,
+		SMTP:         SMTPConfig{Port: 587},
 	}
 	if v := getenv("HOMIE_MODE"); v != "" {
 		c.Mode = Mode(v)
 	}
 	if c.Mode != ModeSelfhost && c.Mode != ModeHosted {
 		return Config{}, fmt.Errorf("HOMIE_MODE: unknown mode %q", c.Mode)
+	}
+	if v := getenv("HOMIE_REGISTRATION"); v != "" {
+		c.Registration = RegistrationMode(v)
+	}
+	if c.Registration != RegistrationClosed && c.Registration != RegistrationOpen {
+		return Config{}, fmt.Errorf("HOMIE_REGISTRATION: unknown mode %q", c.Registration)
 	}
 	if v := getenv("HOMIE_ADDR"); v != "" {
 		c.Addr = v
@@ -113,6 +143,17 @@ func Load(getenv func(string) string) (Config, error) {
 	// to błąd — rozstrzyga go vault.
 	c.MasterKey = getenv("HOMIE_MASTER_KEY")
 	c.MasterKeyFile = getenv("HOMIE_MASTER_KEY_FILE")
+	c.SMTP.Host = strings.TrimSpace(getenv("HOMIE_SMTP_HOST"))
+	if v := strings.TrimSpace(getenv("HOMIE_SMTP_PORT")); v != "" {
+		p, err := strconv.Atoi(v)
+		if err != nil || p < 1 || p > 65535 {
+			return Config{}, fmt.Errorf("HOMIE_SMTP_PORT: invalid port %q", v)
+		}
+		c.SMTP.Port = p
+	}
+	c.SMTP.User = getenv("HOMIE_SMTP_USER")
+	c.SMTP.Pass = getenv("HOMIE_SMTP_PASS")
+	c.SMTP.From = strings.TrimSpace(getenv("HOMIE_SMTP_FROM"))
 	return c, nil
 }
 

@@ -56,6 +56,8 @@ type Server struct {
 	importLimit     *limiter
 	textImportLimit *limiter
 	publicLimit     *limiter
+	registerLimit   *limiter
+	forgotLimit     *limiter
 }
 
 func New(a *auth.Service, d Deps, cfg config.Config, static http.Handler, log *slog.Logger) *Server {
@@ -68,6 +70,8 @@ func New(a *auth.Service, d Deps, cfg config.Config, static http.Handler, log *s
 		importLimit:     newLimiter(10, time.Minute),
 		textImportLimit: newLimiter(60, time.Minute),
 		publicLimit:     newLimiter(20, time.Minute),
+		registerLimit:   newLimiter(10, time.Minute),
+		forgotLimit:     newLimiter(5, time.Minute),
 	}
 }
 
@@ -80,9 +84,15 @@ func (s *Server) routes() []route {
 	return []route{
 		{"GET /api/v1/auth/status", http.HandlerFunc(s.handleStatus)},
 		{"POST /api/v1/auth/setup", s.public(s.handleSetup)},
+		{"POST /api/v1/auth/register", s.public(s.handleRegister)},
+		{"POST /api/v1/auth/verify", s.public(s.handleVerify)},
 		{"POST /api/v1/auth/login", s.public(s.handleLogin)},
 		{"POST /api/v1/auth/logout", s.private(s.handleLogout)},
+		{"POST /api/v1/auth/password", s.private(s.handleChangePassword)},
+		{"POST /api/v1/auth/forgot", s.public(s.handleForgot)},
+		{"POST /api/v1/auth/reset", s.public(s.handleReset)},
 		{"GET /api/v1/auth/me", s.private(s.handleMe)},
+		{"GET /api/v1/me/account", s.private(s.handleMeAccount)},
 		{"POST /api/v1/auth/invites", s.private(s.handleCreateInvite)},
 		{"GET /api/v1/auth/invites", s.private(s.handleListInvites)},
 		{"DELETE /api/v1/auth/invites/{id}", s.private(s.handleRevokeInvite)},

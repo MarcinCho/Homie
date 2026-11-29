@@ -53,6 +53,128 @@ paths:
         "204": { description: Logged out }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Csrf" }
+  /api/v1/auth/register:
+    post:
+      summary: Start self-service household registration (when HOMIE_REGISTRATION=open)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [login, password, householdName, displayName]
+              properties:
+                login: { type: string }
+                password: { type: string }
+                householdName: { type: string }
+                displayName: { type: string }
+      responses:
+        "202":
+          description: Verification email queued (anti-enumeration)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: verification_sent }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409": { description: Registration closed or SMTP unavailable }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /api/v1/auth/verify:
+    post:
+      summary: Verify registration token and create household + admin + session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string }
+      responses:
+        "200":
+          description: Verified; session cookies set
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Me" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409": { description: Login already taken }
+        "410": { description: Verification token invalid or expired }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /api/v1/auth/password:
+    post:
+      summary: Change current user's password without revoking existing sessions
+      security: [{ session: [], csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [currentPassword, newPassword]
+              properties:
+                currentPassword: { type: string }
+                newPassword: { type: string }
+      responses:
+        "204": { description: Password changed }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { description: Invalid current password or CSRF token }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/auth/forgot:
+    post:
+      summary: Request a password reset email (anti-enumeration)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [login]
+              properties:
+                login: { type: string }
+      responses:
+        "202":
+          description: Reset email sent if login exists
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: reset_sent }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409": { description: SMTP unavailable }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /api/v1/auth/reset:
+    post:
+      summary: Reset password using a one-time token and revoke all sessions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, newPassword]
+              properties:
+                token: { type: string }
+                newPassword: { type: string }
+      responses:
+        "204": { description: Password reset; all sessions revoked }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "410": { description: Reset token invalid, used or expired }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "429": { $ref: "#/components/responses/RateLimited" }
   /api/v1/auth/me:
     get:
       summary: Current user, household, role and CSRF token
@@ -577,6 +699,22 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Csrf" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /api/v1/me/account:
+    get:
+      summary: Account summary for the current user
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  login: { type: string }
+                  displayName: { type: string }
+                  isAdmin: { type: boolean }
+        "401": { $ref: "#/components/responses/Unauthorized" }
   /api/v1/me/nutrition:
     get:
       summary: The account's nutrition tracking settings

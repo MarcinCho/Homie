@@ -2,11 +2,14 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"io/fs"
 	"log/slog"
+	"math/big"
 	"net"
 	"net/http"
 	"os"
@@ -27,6 +30,7 @@ import (
 	"mealplan/internal/finance"
 	"mealplan/internal/httpapi"
 	"mealplan/internal/importer"
+	"mealplan/internal/mail"
 	"mealplan/internal/mealprep"
 	"mealplan/internal/nutrition"
 	"mealplan/internal/pantry"
@@ -64,6 +68,32 @@ func main() {
 				os.Exit(2)
 			}
 			if err := runKeysRotate(log, os.Args[3:]); err != nil {
+				log.Error("fatal", "err", err)
+				os.Exit(1)
+			}
+			return
+		case "users":
+			if len(os.Args) != 4 || os.Args[2] != "reset-password" {
+				fmt.Fprintln(os.Stderr, "usage: homie users reset-password <login>")
+				os.Exit(2)
+			}
+			if err := runUsersResetPassword(os.Getenv, os.Stderr, os.Args[3]); err != nil {
+				log.Error("fatal", "err", err)
+				os.Exit(1)
+			}
+			return
+		case "households":
+			if len(os.Args) != 4 || (os.Args[2] != "disable" && os.Args[2] != "enable") {
+				fmt.Fprintln(os.Stderr, "usage: homie households <disable|enable> <id>")
+				os.Exit(2)
+			}
+			if err := runHouseholdsToggle(os.Getenv, os.Stderr, os.Args[3], os.Args[2] == "disable"); err != nil {
+				log.Error("fatal", "err", err)
+				os.Exit(1)
+			}
+			return
+		case "ops":
+			if err := runOps(os.Getenv, os.Stdout); err != nil {
 				log.Error("fatal", "err", err)
 				os.Exit(1)
 			}
@@ -132,11 +162,24 @@ func run(log *slog.Logger) error {
 	}
 	st := store.New(db).WithVault(v).WithSecretKey(cfg.SecretKey)
 	go purgeExpiredLoop(ctx, st, log)
+	var mailer mail.Mailer
+	if cfg.SMTP.Configured() {
+		mailer = mail.NewSMTPClient(mail.Config{
+			Host: cfg.SMTP.Host,
+			Port: cfg.SMTP.Port,
+			User: cfg.SMTP.User,
+			Pass: cfg.SMTP.Pass,
+			From: cfg.SMTP.From,
+		})
+	}
 	svc, err := auth.NewService(st, auth.Config{
-		SessionIdle: cfg.SessionIdle,
-		SessionMax:  cfg.SessionMax,
-		InviteTTL:   72 * time.Hour,
-		Hasher:      auth.DefaultHasher,
+		SessionIdle:      cfg.SessionIdle,
+		SessionMax:       cfg.SessionMax,
+		InviteTTL:        72 * time.Hour,
+		RegistrationOpen: cfg.Registration == config.RegistrationOpen,
+		Mailer:           mailer,
+		Log:              log,
+		Hasher:           auth.DefaultHasher,
 	}, nil)
 	if err != nil {
 		return err
@@ -376,4 +419,136 @@ func purgeExpiredLoop(ctx context.Context, st *store.Store, log *slog.Logger) {
 			cancel()
 		}
 	}
+}
+
+func generateTempPassword(length int) (string, error) {
+	const alphabet = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#$%^&*"
+	max := big.NewInt(int64(len(alphabet)))
+	b := make([]byte, length)
+	for i := range b {
+		n, err := rand.Int(rand.Reader, max)
+		if err != nil {
+			return "", err
+		}
+		b[i] = alphabet[n.Int64()]
+	}
+	return string(b), nil
+}
+
+func runUsersResetPassword(getenv func(string) string, out io.Writer, login string) error {
+	login = strings.ToLower(strings.TrimSpace(login))
+	if login == "" {
+		return errors.New("users reset-password: login is required")
+	}
+	cfg, err := config.Load(getenv)
+	if err != nil {
+		return err
+	}
+	db, err := store.Open(cfg.DBDriver, cfg.DBDSN)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	ctx := context.Background()
+	if err := db.Migrate(ctx); err != nil {
+		return err
+	}
+	pw, err := generateTempPassword(16)
+	if err != nil {
+		return err
+	}
+	hash, err := auth.DefaultHasher.Hash(pw)
+	if err != nil {
+		return err
+	}
+	st := store.New(db)
+	uid, err := st.ResetUserPasswordByLogin(ctx, login, hash)
+	if err != nil {
+		return err
+	}
+	_ = st.InsertAudit(ctx, domain.AuditEvent{
+		ID:      auth.NewID(),
+		UserID:  uid,
+		Type:    domain.AuditPasswordResetByOperator,
+		Details: "login=" + login,
+		At:      time.Now().UTC(),
+	})
+	_, _ = fmt.Fprintf(out, "Temporary password for %s: %s\n", login, pw)
+	return nil
+}
+
+func runHouseholdsToggle(getenv func(string) string, out io.Writer, id string, disable bool) error {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return errors.New("households: id is required")
+	}
+	cfg, err := config.Load(getenv)
+	if err != nil {
+		return err
+	}
+	db, err := store.Open(cfg.DBDriver, cfg.DBDSN)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	ctx := context.Background()
+	if err := db.Migrate(ctx); err != nil {
+		return err
+	}
+	st := store.New(db)
+	if err := st.SetHouseholdDisabled(ctx, id, disable); err != nil {
+		return err
+	}
+	evType := domain.AuditHouseholdEnabled
+	action := "enabled"
+	if disable {
+		evType = domain.AuditHouseholdDisabled
+		action = "disabled"
+	}
+	_ = st.InsertAudit(ctx, domain.AuditEvent{
+		ID:          auth.NewID(),
+		HouseholdID: id,
+		Type:        evType,
+		At:          time.Now().UTC(),
+	})
+	_, _ = fmt.Fprintf(out, "Household %s %s\n", id, action)
+	return nil
+}
+
+func runOps(getenv func(string) string, out io.Writer) error {
+	cfg, err := config.Load(getenv)
+	if err != nil {
+		return err
+	}
+	db, err := store.Open(cfg.DBDriver, cfg.DBDSN)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	ctx := context.Background()
+	stats, err := store.New(db).OpsStats(ctx)
+	if err != nil {
+		return err
+	}
+	var filesBytes int64
+	if _, statErr := os.Stat(cfg.FilesDir); statErr == nil {
+		if err := filepath.WalkDir(cfg.FilesDir, func(_ string, d fs.DirEntry, walkErr error) error {
+			if walkErr != nil {
+				return walkErr
+			}
+			if !d.IsDir() {
+				info, err := d.Info()
+				if err != nil {
+					return err
+				}
+				filesBytes += info.Size()
+			}
+			return nil
+		}); err != nil {
+			return err
+		}
+	}
+	_, _ = fmt.Fprintf(out, "households_active: %d\nhouseholds_disabled: %d\nusers: %d\npending_registrations: %d\nfiles_bytes: %d\npush_subscriptions: %d\n",
+		stats.ActiveHouseholds, stats.DisabledHouseholds, stats.Users, stats.PendingRegistrations, filesBytes, stats.PushSubscriptions)
+	return nil
 }

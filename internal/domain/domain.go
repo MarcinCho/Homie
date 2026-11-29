@@ -18,6 +18,7 @@ func (r Role) Valid() bool { return r == RoleAdmin || r == RoleMember }
 type Household struct {
 	ID        string
 	Name      string
+	Disabled  bool
 	CreatedAt time.Time
 }
 
@@ -53,6 +54,24 @@ type Session struct {
 	CreatedAt   time.Time
 	LastSeen    time.Time
 	ExpiresAt   time.Time
+}
+
+type PendingRegistration struct {
+	Login         string
+	PasswordHash  string
+	HouseholdName string
+	DisplayName   string
+	TokenHash     string
+	ExpiresAt     time.Time
+	CreatedAt     time.Time
+}
+
+type PasswordReset struct {
+	ID        string
+	UserID    string
+	TokenHash string
+	ExpiresAt time.Time
+	UsedAt    *time.Time
 }
 
 type AuditEvent struct {

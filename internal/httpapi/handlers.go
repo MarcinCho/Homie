@@ -53,20 +53,25 @@ func (s *Server) clientIP(r *http.Request) string {
 	if err != nil || !s.isTrustedProxy(remote) {
 		return host
 	}
-	xff := r.Header.Get("X-Forwarded-For")
-	if xff == "" {
+	xffVals := r.Header.Values("X-Forwarded-For")
+	if len(xffVals) == 0 {
 		return host
 	}
-	parts := strings.Split(xff, ",")
-	for i := len(parts) - 1; i >= 0; i-- {
-		cand := strings.TrimSpace(parts[i])
-		addr, err := netip.ParseAddr(cand)
-		if err != nil {
-			continue
-		}
-		addr = addr.Unmap()
-		if !s.isTrustedProxy(addr) {
-			return addr.String()
+	for h := len(xffVals) - 1; h >= 0; h-- {
+		parts := strings.Split(xffVals[h], ",")
+		for i := len(parts) - 1; i >= 0; i-- {
+			cand := strings.TrimSpace(parts[i])
+			if cand == "" {
+				continue
+			}
+			addr, err := netip.ParseAddr(cand)
+			if err != nil {
+				continue
+			}
+			addr = addr.Unmap()
+			if !s.isTrustedProxy(addr) {
+				return addr.String()
+			}
 		}
 	}
 	return host
@@ -147,14 +152,124 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
-	p := principalFrom(r)
+func writeMe(w http.ResponseWriter, p auth.Principal) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"user":      map[string]string{"id": p.UserID, "login": p.Login, "displayName": p.DisplayName},
 		"household": map[string]string{"id": p.HouseholdID, "name": p.HouseholdName},
 		"role":      string(p.Role),
 		"csrfToken": p.CSRFToken,
 	})
+}
+
+func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
+	writeMe(w, principalFrom(r))
+}
+
+func (s *Server) handleMeAccount(w http.ResponseWriter, r *http.Request) {
+	p := principalFrom(r)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"login":       p.Login,
+		"displayName": p.DisplayName,
+		"isAdmin":     p.Role == domain.RoleAdmin,
+	})
+}
+
+func (s *Server) handleRegister(w http.ResponseWriter, r *http.Request) {
+	if ok, retry := s.registerLimit.allow("register:" + s.clientIP(r)); !ok {
+		s.fail(w, r, &auth.RateLimitedError{RetryAfter: retry})
+		return
+	}
+	var in struct {
+		Login         string `json:"login"`
+		Password      string `json:"password"`
+		HouseholdName string `json:"householdName"`
+		DisplayName   string `json:"displayName"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	if err := s.auth.Register(r.Context(), auth.SetupInput{
+		Login:         in.Login,
+		Password:      in.Password,
+		HouseholdName: in.HouseholdName,
+		DisplayName:   in.DisplayName,
+	}, ""); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusAccepted, map[string]string{"status": "verification_sent"})
+}
+
+func (s *Server) handleVerify(w http.ResponseWriter, r *http.Request) {
+	if ok, retry := s.publicLimit.allow("register-verify:" + s.clientIP(r)); !ok {
+		s.fail(w, r, &auth.RateLimitedError{RetryAfter: retry})
+		return
+	}
+	var in struct {
+		Token string `json:"token"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	g, p, err := s.auth.VerifyRegistration(r.Context(), in.Token)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.setSession(w, g)
+	writeMe(w, p)
+}
+
+func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		CurrentPassword string `json:"currentPassword"`
+		NewPassword     string `json:"newPassword"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	if err := s.auth.ChangePassword(r.Context(), principalFrom(r), in.CurrentPassword, in.NewPassword); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) handleForgot(w http.ResponseWriter, r *http.Request) {
+	if ok, retry := s.forgotLimit.allow("forgot:" + s.clientIP(r)); !ok {
+		s.fail(w, r, &auth.RateLimitedError{RetryAfter: retry})
+		return
+	}
+	var in struct {
+		Login string `json:"login"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	if err := s.auth.ForgotPassword(r.Context(), in.Login, ""); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusAccepted, map[string]string{"status": "reset_sent"})
+}
+
+func (s *Server) handleReset(w http.ResponseWriter, r *http.Request) {
+	if ok, retry := s.publicLimit.allow("password-reset:" + s.clientIP(r)); !ok {
+		s.fail(w, r, &auth.RateLimitedError{RetryAfter: retry})
+		return
+	}
+	var in struct {
+		Token       string `json:"token"`
+		NewPassword string `json:"newPassword"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	if err := s.auth.ResetPassword(r.Context(), in.Token, in.NewPassword); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 type inviteDTO struct {

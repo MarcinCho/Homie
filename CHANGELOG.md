@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Tryb hosted — fundamenty (6.0-a)
+
+- **Migracje `0021_pending_registration.sql` i `0022_household_disabled.sql`**: tabele `pending_registration` (TTL 24 h) i `password_reset` (TTL 1 h) z okresowym czyszczeniem w `PurgeExpired` oraz kolumna `household.disabled` (0/1).
+- **Rejestracja, hasła i konto (`internal/auth`, `internal/httpapi`, `api/openapi.yaml`)**: `POST /api/v1/auth/register` (`HOMIE_REGISTRATION=closed|open`, anty-enumeracja `202`, alert dla istniejących kont), `POST /api/v1/auth/verify` (atomowe tworzenie gospodarstwa, admina i sesji), `POST /api/v1/auth/password`, `POST /api/v1/auth/forgot`, `POST /api/v1/auth/reset` (kasowanie wszystkich sesji), `GET /api/v1/me/account`, blokada wyłączonych gospodarstw (`403 household_disabled`) oraz dedykowane limity (`register` 10/min, `forgot` 5/min).
+- **SMTP (`internal/mail`, `internal/config`)**: lekki klient `net/smtp` z obsługą `STARTTLS` i polskimi szablonami e-mail bez zewnętrznych zależności; konfiguracja `HOMIE_SMTP_*` i `HOMIE_REGISTRATION`.
+- **CLI operatora (`cmd/homie`)**: `homie users reset-password <login>`, `homie households disable|enable <id>` oraz `homie ops`.
+- **Audyt XFF i zdarzenia audytu**: rozszerzone testy i obsługa wielokrotnych nagłówków `X-Forwarded-For` od prawej w `clientIP`; nowe stałe audytu w `internal/domain/audit.go`.
+
 ### Sprzęty (inwentarz) — backend
 
 - **Migracja `0020_assets.sql`**: tabela `asset` z izolacją gospodarstw (`household_id`), kategorią enum, ceną w groszach (`price_cents`), gwarancją (`warranty_months`, `warranty_until`) i opcjonalnym linkiem `receipt_document_id` do tabeli `document` (`ON DELETE SET NULL`).

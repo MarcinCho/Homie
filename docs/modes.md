@@ -34,6 +34,12 @@ flowchart TD
 | `HOMIE_COOKIE_SECURE` | `true` | ciastka tylko przez HTTPS; ustaw `false` tylko do lokalnych testów po HTTP |
 | `HOMIE_SESSION_IDLE` | `168h` | wygaśnięcie po bezczynności |
 | `HOMIE_SESSION_MAX` | `720h` | maksymalny wiek sesji (nie krótszy niż `HOMIE_SESSION_IDLE`) |
+| `HOMIE_REGISTRATION` | `closed` | tryb rejestracji: `closed` (domyślne, zaproszenia) lub `open` (samodzielna rejestracja z weryfikacją e-mail; wymaga SMTP) |
+| `HOMIE_SMTP_HOST` | brak | host serwera SMTP do wysyłki e-maili (wymagany dla rejestracji `open` i resetu hasła) |
+| `HOMIE_SMTP_PORT` | `587` | port SMTP (STARTTLS gdy serwer ogłasza) |
+| `HOMIE_SMTP_USER` | brak | opcjonalny użytkownik SMTP (PLAIN AUTH) |
+| `HOMIE_SMTP_PASS` | brak | opcjonalne hasło SMTP |
+| `HOMIE_SMTP_FROM` | brak | nadawca wiadomości (np. `Homie <noreply@example.com>`; wymagany razem z `HOMIE_SMTP_HOST`) |
 
 Zmienne mają prefix `HOMIE_`; przed rebrandingiem (do wersji „Mealplan") były to `MEALPLAN_MODE`, `MEALPLAN_ADDR` itd. — warstwy kompatybilności nie ma, stare nazwy przestały działać.
 
@@ -48,3 +54,7 @@ Klucz OpenRouter dla asystenta produktów nie jest zmienną środowiskową: admi
 ### Katalog plików (HOMIE_FILES_DIR)
 
 Zaszyfrowane pliki dokumentów (Sejf, Etap 2) lądują pod katalogiem plików, w podkatalogu `documents/` (`<FilesDir>/documents/<losowy identyfikator>.bin`, uprawnienia 0600). Domyślnie to `files/` obok pliku bazy SQLite — ten sam katalog, który pakuje `homie backup`, więc dokumenty objęte są kopią zapasową automatycznie; dla Postgresa (brak pliku bazy) domyślnym katalogiem jest `./files` w katalogu roboczym. Zmienna `HOMIE_FILES_DIR` pozwala wskazać inny wolumen — wtedy ustaw ją też wszędzie tam, gdzie uruchamiasz `homie backup` (kopię tworzy z katalogu wskazanego konfiguracją, nie z domyślnego położenia). Szyfrowanie treści opisuje [Bezpieczeństwo](security.md#dokumenty-sejf); zauważ, że `HOMIE_FILES_DIR` nie wpływa na położenie klucza sejfu (`HOMIE_MASTER_KEY`/`HOMIE_MASTER_KEY_FILE` albo awaryjny `homie.key` obok bazy).
+
+### Tryb hosted (rejestracja i e-maile)
+
+W trybie `hosted` samodzielna rejestracja jest sterowana zmienną `HOMIE_REGISTRATION=open` oraz konfiguracją SMTP (`HOMIE_SMTP_HOST` + `HOMIE_SMTP_FROM`, opcjonalnie `HOMIE_SMTP_USER`/`HOMIE_SMTP_PASS`). Rejestracja zapisuje wiersz oczekujący (`pending_registration`, TTL 24 h) i wysyła link `/register/{token}`; konto i gospodarstwo powstają dopiero po weryfikacji tokenu (`POST /api/v1/auth/verify`). Reset hasła (`POST /api/v1/auth/forgot` → `/reset/{token}`, TTL 1 h) również wymaga skonfigurowanego SMTP; w razie braku SMTP operator ma awaryjną komendę `homie users reset-password <login>`. Nadzorowanie instancji zapewniają `homie ops` oraz `homie households disable|enable <id>`.

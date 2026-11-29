@@ -72,3 +72,19 @@ func (s *Store) SetHouseholdName(ctx context.Context, householdID, name string) 
 	}
 	return nil
 }
+
+// SetHouseholdDisabled toggles a household's disabled flag; an unknown household is ErrNotFound.
+func (s *Store) SetHouseholdDisabled(ctx context.Context, householdID string, disabled bool) error {
+	val := 0
+	if disabled {
+		val = 1
+	}
+	res, err := s.db.ExecContext(ctx, s.db.Rebind(`UPDATE household SET disabled = ? WHERE id = ?`), val, householdID)
+	if err != nil {
+		return mapErr(err)
+	}
+	if c, _ := res.RowsAffected(); c == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
