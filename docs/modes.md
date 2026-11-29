@@ -28,6 +28,7 @@ flowchart TD
 | `HOMIE_DB_DRIVER` | `sqlite` | `sqlite` lub `postgres` |
 | `HOMIE_DB_DSN` | `file:mealplan.db?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)` | połączenie z bazą (w obrazie Docker: plik `/data/mealplan.db`). Nazwa pliku bazy zachowuje starą nazwę projektu, żeby istniejące instalacje nie straciły danych |
 | `HOMIE_FILES_DIR` | `files/` obok pliku bazy SQLite (dla Postgresa `./files`) | katalog plików aplikacji: zaszyfrowane dokumenty (`documents/`). Cały katalog trafia do `homie backup`, więc dokumenty są w kopiach zapasowych bez dodatkowej konfiguracji |
+| `HOMIE_FILES_QUOTA_BYTES` | `0` | limit bajtów plików Sejfu na gospodarstwo (`0` = bez limitu, zachowanie `selfhost`; wartość `> 0`, np. `1073741824`, włącza kontrolę przed zapisem na dysk) |
 | `HOMIE_MASTER_KEY` | brak | klucz szyfrujący klucze (KEK) sejfu: base64, dokładnie 32 bajty po dekodowaniu. Ustawienie obu tej zmiennej i `HOMIE_MASTER_KEY_FILE` to błąd startu |
 | `HOMIE_MASTER_KEY_FILE` | brak | plik z kluczem KEK w base64; alternatywa dla zmiennej (wygodna pod Dockera: montowany plik) |
 | `HOMIE_SECRET_KEY` | brak | **tylko do odczytu starych blobów `enc:v1:`** (sekrety sprzed sejfu). Nie używa się go już do nowych zapisów — one idą zawsze przez sejf (DEK gospodarstwa). Po podniesieniu danych do `enc:v2:` można go usunąć |

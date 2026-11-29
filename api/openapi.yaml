@@ -128,6 +128,26 @@ paths:
         "403": { description: Invalid current password or CSRF token }
         "413": { $ref: "#/components/responses/TooLarge" }
         "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/auth/account:
+    delete:
+      summary: Permanently delete the authenticated user's account (GDPR)
+      description: Verifies the caller's password, applies the last-admin guard (409 last_admin), clears cook_user_id/assignee_id and sessions, removes app_user and expires session cookies.
+      security: [{ session: [], csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: { type: string }
+      responses:
+        "204": { description: Account deleted }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { description: Invalid password (invalid_credentials) or CSRF token }
+        "409": { description: Last household admin cannot delete their account (last_admin) }
   /api/v1/auth/forgot:
     post:
       summary: Request a password reset email (anti-enumeration)
@@ -306,6 +326,17 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/Member" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /api/v1/household/usage:
+    get:
+      summary: Document storage usage and configured quota for the household
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HouseholdUsage" }
         "401": { $ref: "#/components/responses/Unauthorized" }
   /api/v1/recipes:
     get:
@@ -1429,10 +1460,13 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/CsrfOrForbidden" }
         "413":
-          description: File (or request body) over 25 MB (code too_large)
+          description: File (or request body) over 25 MB (code too_large) or household storage quota exceeded (code quota_exceeded)
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/Error" }
+              schema:
+                oneOf:
+                  - { $ref: "#/components/schemas/Error" }
+                  - { $ref: "#/components/schemas/QuotaError" }
         "415":
           description: Content-Type is not multipart/form-data (code unsupported_media_type) or the file is not a decodable PDF/JPEG/PNG (code unsupported_type)
           content:
@@ -2420,6 +2454,20 @@ components:
         code: { type: string }
         message: { type: string }
         details: {}
+    QuotaError:
+      type: object
+      required: [code, message, usedBytes, quotaBytes]
+      properties:
+        code: { type: string, enum: [quota_exceeded] }
+        message: { type: string }
+        usedBytes: { type: integer, format: int64 }
+        quotaBytes: { type: integer, format: int64 }
+    HouseholdUsage:
+      type: object
+      required: [filesBytes, quotaBytes]
+      properties:
+        filesBytes: { type: integer, format: int64 }
+        quotaBytes: { type: integer, format: int64, nullable: true }
     Status:
       type: object
       properties:

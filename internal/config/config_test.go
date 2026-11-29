@@ -107,3 +107,25 @@ func TestLoadFilesDir(t *testing.T) {
 		t.Fatalf("env override: %q", c.FilesDir)
 	}
 }
+
+func TestLoadFilesQuotaBytes(t *testing.T) {
+	c, err := Load(env(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.FilesQuotaBytes != 0 {
+		t.Fatalf("default quota: %d, want 0", c.FilesQuotaBytes)
+	}
+	c, err = Load(env(map[string]string{"HOMIE_FILES_QUOTA_BYTES": "1073741824"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.FilesQuotaBytes != 1073741824 {
+		t.Fatalf("parsed quota: %d", c.FilesQuotaBytes)
+	}
+	for _, bad := range []string{"-1", "abc", "10mb"} {
+		if _, err := Load(env(map[string]string{"HOMIE_FILES_QUOTA_BYTES": bad})); err == nil {
+			t.Fatalf("expected error for HOMIE_FILES_QUOTA_BYTES=%q", bad)
+		}
+	}
+}

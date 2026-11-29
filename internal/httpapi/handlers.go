@@ -235,6 +235,21 @@ func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+func (s *Server) handleDeleteAccount(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Password string `json:"password"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	if err := s.auth.DeleteAccount(r.Context(), principalFrom(r), in.Password); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.clearSession(w)
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (s *Server) handleForgot(w http.ResponseWriter, r *http.Request) {
 	if ok, retry := s.forgotLimit.allow("forgot:" + s.clientIP(r)); !ok {
 		s.fail(w, r, &auth.RateLimitedError{RetryAfter: retry})

@@ -201,6 +201,7 @@ func run(log *slog.Logger) error {
 	// Sejf dokumentów: szyfrogramy lądują pod FilesDir (katalog files/ trafia do kopii
 	// zapasowej), a DEK gospodarstwa szyfruje treść w store — nigdy nie wychodzi poza nią.
 	docSvc := documents.New(st, documents.NewFiles(cfg.FilesDir), st, nil)
+	docSvc.SetQuota(cfg.FilesQuotaBytes)
 	paymentsSvc := finance.New(st, nil)
 	remindersSvc := reminders.New(st, nil, log)
 	go reminders.NewScheduler(remindersSvc).Run(ctx)

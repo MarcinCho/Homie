@@ -237,3 +237,53 @@ func TestDisabledHouseholdRejectedInAuthenticate(t *testing.T) {
 		t.Fatalf("re-enabled household should authenticate: %v", err)
 	}
 }
+
+func TestDeleteAccount(t *testing.T) {
+	svc, st, _ := newHostedTestService(t, false, nil)
+	ctx := context.Background()
+	adminGrant := setupAdmin(t, svc)
+	adminP, err := svc.Authenticate(ctx, adminGrant.Token)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Złe hasło -> ErrWrongPassword
+	if err := svc.DeleteAccount(ctx, adminP, "wrong-password-1"); !errors.Is(err, ErrWrongPassword) {
+		t.Fatalf("expected ErrWrongPassword, got %v", err)
+	}
+	// Ostatni administrator -> ErrLastAdmin
+	if err := svc.DeleteAccount(ctx, adminP, goodPassword); !errors.Is(err, ErrLastAdmin) {
+		t.Fatalf("expected ErrLastAdmin, got %v", err)
+	}
+
+	// Zaproś zwykłego członka i usuń jego konto.
+	inv, _, err := svc.CreateInvite(ctx, adminP, "member")
+	if err != nil {
+		t.Fatal(err)
+	}
+	memGrant, err := svc.AcceptInvite(ctx, inv, AcceptInput{
+		Login: "member@example.com", Password: goodPassword, DisplayName: "Member",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	memP, err := svc.Authenticate(ctx, memGrant.Token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.DeleteAccount(ctx, memP, goodPassword); err != nil {
+		t.Fatalf("member DeleteAccount: %v", err)
+	}
+	// Sesja martwa i logowanie nie działa.
+	if _, err := svc.Authenticate(ctx, memGrant.Token); !errors.Is(err, ErrUnauthenticated) {
+		t.Fatalf("expected ErrUnauthenticated after delete, got %v", err)
+	}
+	if _, err := svc.Login(ctx, "member@example.com", goodPassword, "10.0.0.1"); !errors.Is(err, ErrInvalidCredentials) {
+		t.Fatalf("expected ErrInvalidCredentials after delete, got %v", err)
+	}
+	// Zdarzenie account_deleted zapisane z loginem w details.
+	var details string
+	if err := st.DB().QueryRow(`SELECT details FROM audit_event WHERE type = 'account_deleted' AND user_id = ?`, memP.UserID).Scan(&details); err != nil || !strings.Contains(details, "member@example.com") {
+		t.Fatalf("account_deleted audit: details=%q err=%v", details, err)
+	}
+}

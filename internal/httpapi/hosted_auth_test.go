@@ -254,3 +254,105 @@ func TestHostedRateLimits(t *testing.T) {
 		}
 	}
 }
+
+func TestDeleteAccountE2E(t *testing.T) {
+	e := newEnv(t)
+	admin := e.client(t)
+	setup(t, admin)
+
+	// Zaproś zwykłego członka.
+	rec := admin.do("POST", "/api/v1/auth/invites", map[string]string{"role": "member"})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("create invite: %d %s", rec.Code, rec.Body)
+	}
+	var inv struct {
+		Token string `json:"token"`
+	}
+	decode(t, rec, &inv)
+
+	member := e.client(t)
+	if rec := member.do("POST", "/api/v1/auth/invitations/"+inv.Token+"/accept", map[string]string{
+		"login": "member1", "password": pw, "displayName": "Member 1",
+	}); rec.Code != http.StatusNoContent {
+		t.Fatalf("accept invite: %d %s", rec.Code, rec.Body)
+	}
+	member.useCSRF()
+
+	// Pobierz ID członka i przypisz mu zadanie oraz wpis w planie.
+	var members []struct {
+		ID    string `json:"id"`
+		Login string `json:"login"`
+	}
+	decode(t, admin.do("GET", "/api/v1/household/members", nil), &members)
+	var memberID string
+	for _, m := range members {
+		if m.Login == "member1" {
+			memberID = m.ID
+		}
+	}
+	if memberID == "" {
+		t.Fatal("member1 not found")
+	}
+
+	// Zadanie przypisane do member1
+	rec = admin.do("POST", "/api/v1/tasks", map[string]any{
+		"title": "Odkurzanie", "category": "chores", "priority": "normal", "assigneeId": memberID,
+	})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("create task: %d %s", rec.Code, rec.Body)
+	}
+	var createdTask struct {
+		ID string `json:"id"`
+	}
+	decode(t, rec, &createdTask)
+
+	// Wpis w planie z cookUserId = member1
+	rec = admin.do("POST", "/api/v1/plan/2026-11-02/entries", map[string]any{
+		"date": "2026-11-02", "slot": "lunch", "freeText": "Zupa", "servings": 2, "cookUserId": memberID,
+	})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("create plan entry: %d %s", rec.Code, rec.Body)
+	}
+
+	// Ostatni administrator -> 409 last_admin
+	if rec := admin.do("DELETE", "/api/v1/auth/account", map[string]string{"password": pw}); rec.Code != http.StatusConflict || errCode(t, rec) != "last_admin" {
+		t.Fatalf("last admin delete: %d %s", rec.Code, rec.Body)
+	}
+
+	// Złe hasło -> 403 invalid_credentials
+	if rec := member.do("DELETE", "/api/v1/auth/account", map[string]string{"password": "wrong-password-1"}); rec.Code != http.StatusForbidden || errCode(t, rec) != "invalid_credentials" {
+		t.Fatalf("wrong password delete: %d %s", rec.Code, rec.Body)
+	}
+
+	// Poprawne hasło członka -> 204, ciasteczka sesji wygaszone
+	rec = member.do("DELETE", "/api/v1/auth/account", map[string]string{"password": pw})
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("member delete account: %d %s", rec.Code, rec.Body)
+	}
+	// Sesja martwa (401)
+	if rec := member.do("GET", "/api/v1/auth/me", nil); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 on deleted session, got %d", rec.Code)
+	}
+	// Ponowne logowanie nie działa (401)
+	if rec := member.do("POST", "/api/v1/auth/login", map[string]string{"login": "member1", "password": pw}); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 on deleted login, got %d", rec.Code)
+	}
+
+	// assignee_id i cook_user_id wyczyszczone
+	var taskOut struct {
+		AssigneeID *string `json:"assigneeId"`
+	}
+	decode(t, admin.do("GET", "/api/v1/tasks/"+createdTask.ID, nil), &taskOut)
+	if taskOut.AssigneeID != nil {
+		t.Fatalf("task assigneeId should be nil after account deletion, got %v", *taskOut.AssigneeID)
+	}
+	var week struct {
+		Entries []struct {
+			CookUserID *string `json:"cookUserId"`
+		} `json:"entries"`
+	}
+	decode(t, admin.do("GET", "/api/v1/plan/2026-11-02", nil), &week)
+	if len(week.Entries) != 1 || week.Entries[0].CookUserID != nil {
+		t.Fatalf("plan entry cookUserId should be nil after account deletion: %+v", week.Entries)
+	}
+}

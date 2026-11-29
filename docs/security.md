@@ -15,6 +15,7 @@
 | Integralność | włączone klucze obce (`foreign_keys`) w SQLite; przepis użyty w planie nie da się usunąć (`ON DELETE RESTRICT`, `409 in_use`) |
 | Walidacja wejścia | `sourceUrl` tylko `http` lub `https` z hostem (odrzucone `javascript:`, `data:`); limity długości nazw, liczby składników, ilości i porcji |
 | Członkowie | usunięcie członka kasuje jego sesje w gospodarstwie i czyści go z roli kucharza; ostatniego administratora nie można zdegradować ani usunąć (`409 last_admin`, blokada administratorów w transakcji) |
+| Samodzielne usuwanie konta | `DELETE /api/v1/auth/account` wymaga obecnego hasła (`403 invalid_credentials`) i przechodzi przez tę samą ścieżkę co usunięcie członka (blokada ostatniego administratora `409 last_admin`, czyszczenie `cook_user_id`/`assignee_id` i sesji); wiersz `app_user` jest trwale usuwany, dokumenty i dane modułów zostają przy gospodarstwie (`created_by` ustawia się na `NULL`), a ciasteczka sesji wygasają |
 | Nagłówki | CSP, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, HSTS przy `Secure`, `Cache-Control: no-store` dla `/api/` |
 | Audyt | tabela `audit_event` (zdarzenia `setup`, `login`, `login_failed`, `invite_created`, `invite_revoked`, `invite_accepted`, `role_changed`, `member_removed`, `secret_changed`, `key_rotated`, `backup_created`, `backup_failed`, `document_opened`, `document_downloaded`, `register_requested`, `register_completed`, `password_changed`, `reset_requested`, `reset_completed`, `password_reset_by_operator`, `household_disabled`, `household_enabled`, `email_send_failed`) |
 | Rejestracja i resety | anty-enumeracja na `register` i `forgot` (zawsze `202`; przy istniejącym koncie na `register` cichy alert e-mail do właściciela); tokeny 256-bitowe hashowane SHA-256 i jednorazowe (rejestracja 24 h, reset 1 h); `reset` i CLI `users reset-password` kasują wszystkie sesje użytkownika; samodzielna zmiana hasła (`POST /api/v1/auth/password`) wymaga obecnego hasła (`403 invalid_credentials`) i zachowuje aktywne sesje |
@@ -70,7 +71,7 @@ Treść pliku dokumentu jest szyfrowana DEK-iem gospodarstwa (AES-256-GCM, schem
 | Izolacja | każde zapytanie niesie `household_id` z sesji; pliki są szyfrowane DEK-iem konkretnego gospodarstwa, więc nawet pomyłka ścieżki nie ujawni treści innemu gospodarstwu (tag GCM) |
 | Ścieżki | klucz storage (`documents/<32 znaki hex>.bin`) generuje serwer z `crypto/rand`; dane wejściowe nigdy nie stają się ścieżką na dysku |
 | Audyt | `document_opened` (szczegóły) i `document_downloaded` (pobranie pliku) z gospodarstwem, użytkownikiem i identyfikatorem dokumentu; lista nie zapisuje zdarzeń |
-| Limity | 25 MB na plik (`http.MaxBytesReader` na całym ciele żądania plus kontrola w domenie) |
+| Limity | 25 MB na plik (`http.MaxBytesReader` na całym ciele żądania plus kontrola w domenie) oraz opcjonalna quota bajtów per gospodarstwo (`HOMIE_FILES_QUOTA_BYTES`): przekroczenie zwraca `413 quota_exceeded` (`usedBytes`, `quotaBytes`) przed zapisem pliku na dysk (brak sierot); `DELETE` dokumentu naturalnie zwalnia miejsce |
 
 ## Kopie zapasowe (`homie backup` / `homie restore`)
 

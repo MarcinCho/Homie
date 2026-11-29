@@ -79,6 +79,8 @@ Co go zatrzymuje już teraz:
 
 - **Szyfrowanie w spoczynku** (KEK + DEK): baza i pliki bez klucza są nieczytelne. Operator z dostępem do zmiennych środowiskowych procesu i tak widzi KEK — dlatego projektowana jest ścieżka do zero-knowledge (niżej).
 - **Limiter i zaufane proxy** są projektowane pod wiele instancji (dziś: limiter w pamięci procesu, `HOMIE_TRUSTED_PROXIES` pod `X-Forwarded-For`).
+- **Quota plików Sejfu (`HOMIE_FILES_QUOTA_BYTES`)** ogranicza nadużycie przestrzeni dyskowej na publicznej instancji: kontrola sumy rozmiarów dokumentów gospodarstwa zachodzi przed zapisem szyfrogramu na dysk (`413 quota_exceeded` + zdarzenie audytu `quota_exceeded`), a usunięcie dokumentu zwalnia miejsce.
+- **Samodzielne usuwanie konta (`DELETE /api/v1/auth/account`)** zamyka podstawę RODO/GDPR: po weryfikacji hasła (i z zachowaniem blokady ostatniego administratora) trwale usuwa `app_user`, sesje oraz powiązania osobowe, zapisując zdarzenie `account_deleted`.
 
 Co go NIE zatrzymuje: operator widzi pamięć procesu (sekrety używane na żądanie, np. klucz OpenRouter wysyłany do API) i KEK, jeśli sam dostarcza środowisko uruchomieniowe. Pełne zero-knowledge to odrębny tryb, nie konfiguracja.
 

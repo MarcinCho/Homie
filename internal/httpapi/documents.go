@@ -57,6 +57,21 @@ func viewerFrom(r *http.Request) documents.Viewer {
 	return documents.Viewer{HouseholdID: p.HouseholdID, UserID: p.UserID, Admin: p.Role == domain.RoleAdmin}
 }
 
+func (s *Server) handleHouseholdUsage(w http.ResponseWriter, r *http.Request) {
+	filesBytes, quotaBytes, err := s.deps.Documents.Usage(r.Context(), viewerFrom(r))
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, struct {
+		FilesBytes int64  `json:"filesBytes"`
+		QuotaBytes *int64 `json:"quotaBytes"`
+	}{
+		FilesBytes: filesBytes,
+		QuotaBytes: quotaBytes,
+	})
+}
+
 func (s *Server) handleListDocuments(w http.ResponseWriter, r *http.Request) {
 	f := documents.ListFilter{Q: r.URL.Query().Get("q"), Category: r.URL.Query().Get("category")}
 	if raw := r.URL.Query().Get("expiring_within"); raw != "" {

@@ -51,12 +51,13 @@ type Config struct {
 	// FilesDir to katalog plików aplikacji (dziś: zaszyfrowane dokumenty). Wchodzi do
 	// kopii zapasowej (`homie backup` pakuje cały katalog), więc dokumenty lądują tam
 	// samowolnie. Domyślnie files/ obok pliku bazy SQLite, dla Postgresa ./files.
-	FilesDir       string
-	TrustedProxies []netip.Prefix
-	SecretKey      []byte
-	MasterKey      string // HOMIE_MASTER_KEY: base64 klucza KEK (dokładnie 32 B po dekodowaniu)
-	MasterKeyFile  string // HOMIE_MASTER_KEY_FILE: plik z base64 klucza KEK
-	SMTP           SMTPConfig
+	FilesDir        string
+	FilesQuotaBytes int64 // HOMIE_FILES_QUOTA_BYTES: 0 = bez limitu
+	TrustedProxies  []netip.Prefix
+	SecretKey       []byte
+	MasterKey       string // HOMIE_MASTER_KEY: base64 klucza KEK (dokładnie 32 B po dekodowaniu)
+	MasterKeyFile   string // HOMIE_MASTER_KEY_FILE: plik z base64 klucza KEK
+	SMTP            SMTPConfig
 }
 
 // Nazwa pliku bazy zachowuje starą nazwę projektu: zmiana na homie.db utworzyłaby
@@ -110,6 +111,13 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 	if c.FilesDir == "" {
 		c.FilesDir = "./files"
+	}
+	if v := strings.TrimSpace(getenv("HOMIE_FILES_QUOTA_BYTES")); v != "" {
+		q, err := strconv.ParseInt(v, 10, 64)
+		if err != nil || q < 0 {
+			return Config{}, fmt.Errorf("HOMIE_FILES_QUOTA_BYTES: invalid byte quota %q", v)
+		}
+		c.FilesQuotaBytes = q
 	}
 	if v := getenv("HOMIE_COOKIE_SECURE"); v != "" {
 		b, err := strconv.ParseBool(v)

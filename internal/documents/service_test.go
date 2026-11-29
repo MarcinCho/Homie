@@ -523,3 +523,60 @@ func assertAudit(t *testing.T, st *store.Store, want int, what string) {
 		t.Fatalf("%s: audit events %d, want %d", what, n, want)
 	}
 }
+
+func TestUploadQuotaAndUsage(t *testing.T) {
+	ctx := context.Background()
+	svc, _, st, filesDir := newSvc(t)
+	admin, _ := viewers()
+
+	// Bez limitu (quota=0): Usage zwraca quotaBytes == nil.
+	used, quota, err := svc.Usage(ctx, admin)
+	if err != nil || used != 0 || quota != nil {
+		t.Fatalf("unlimited usage: used=%d quota=%v err=%v", used, quota, err)
+	}
+
+	pdf := []byte("%PDF-1.4\n1234567890\n")
+	limit := int64(len(pdf) + 5)
+	svc.SetQuota(limit)
+
+	d1, err := svc.Upload(ctx, admin, uploadInput())
+	if err != nil {
+		t.Fatalf("first upload within quota: %v", err)
+	}
+	used, quota, err = svc.Usage(ctx, admin)
+	if err != nil || used != d1.Size || quota == nil || *quota != limit {
+		t.Fatalf("usage after upload: used=%d quota=%v err=%v", used, quota, err)
+	}
+
+	// Drugi upload przekracza limit -> ErrQuota, brak sieroty na dysku, zdarzenie audytu.
+	in2 := uploadInput()
+	in2.Title = "Za duży"
+	in2.Content = pdf
+	_, err = svc.Upload(ctx, admin, in2)
+	var qe *documents.QuotaError
+	if !errors.Is(err, documents.ErrQuota) || !errors.As(err, &qe) {
+		t.Fatalf("expected ErrQuota/QuotaError, got %v", err)
+	}
+	if qe.UsedBytes != d1.Size || qe.QuotaBytes != limit {
+		t.Fatalf("QuotaError fields: %+v", qe)
+	}
+	entries, err := os.ReadDir(filepath.Join(filesDir, "documents"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 {
+		t.Fatalf("rejected upload must not write file to disk: %d files", len(entries))
+	}
+	var auditCount int
+	if err := st.DB().QueryRow(`SELECT COUNT(*) FROM audit_event WHERE type = 'quota_exceeded' AND household_id = 'hA' AND user_id = 'uA'`).Scan(&auditCount); err != nil || auditCount != 1 {
+		t.Fatalf("quota_exceeded audit count=%d err=%v", auditCount, err)
+	}
+
+	// DELETE zwalnia miejsce i kolejny upload przechodzi.
+	if err := svc.Delete(ctx, admin, d1.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Upload(ctx, admin, in2); err != nil {
+		t.Fatalf("upload after delete should succeed: %v", err)
+	}
+}

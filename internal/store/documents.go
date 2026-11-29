@@ -137,6 +137,15 @@ func (s *Store) DeleteDocument(ctx context.Context, householdID, id string) (str
 	return key, nil
 }
 
+// HouseholdFilesBytes zwraca sumę rozmiarów dokumentów gospodarstwa (w bajtach).
+func (s *Store) HouseholdFilesBytes(ctx context.Context, householdID string) (int64, error) {
+	var total int64
+	if err := s.db.QueryRowContext(ctx, s.db.Rebind(`SELECT COALESCE(SUM(size), 0) FROM document WHERE household_id = ?`), householdID).Scan(&total); err != nil {
+		return 0, mapErr(err)
+	}
+	return total, nil
+}
+
 // nullableText zamienia pusty tekst domeny na SQL NULL (kolumny dat i created_by są nullable).
 func nullableText(v string) any {
 	if v == "" {

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Tryb hosted — quota i konto (6.0-b)
+
+- **Quota plików Sejfu per gospodarstwo (`HOMIE_FILES_QUOTA_BYTES`)**: nowa zmienna środowiskowa (domyślnie `0` = bez limitu), zapytanie `HouseholdFilesBytes` w `internal/store`, kontrola w `documents.Service.Upload` przed zapisem pliku na dysk (`413 quota_exceeded` z polami `usedBytes` i `quotaBytes`, zdarzenie audytu `quota_exceeded`) oraz nowa trasa `GET /api/v1/household/usage` (`{"filesBytes": N, "quotaBytes": N | null}`).
+- **Samodzielne usuwanie konta (`DELETE /api/v1/auth/account`)**: weryfikacja hasła (`403 invalid_credentials`), ta sama ścieżka czyszczenia i blokady ostatniego administratora co `RemoveMember` (`409 last_admin`), trwałe usunięcie wiersza `app_user` (kaskada sesji/członkostw/zaproszeń, `NULL` na `document.created_by`), wygaszenie ciasteczek sesji (`204`) i zdarzenie audytu `account_deleted` z loginem w `details`.
+- **Dokumentacja i OpenAPI**: zaktualizowano `api/openapi.yaml`, `docs/modes.md`, `docs/security.md` i `docs/threat-model.md`.
+
 ### Tryb hosted — fundamenty (6.0-a)
 
 - **Migracje `0021_pending_registration.sql` i `0022_household_disabled.sql`**: tabele `pending_registration` (TTL 24 h) i `password_reset` (TTL 1 h) z okresowym czyszczeniem w `PurgeExpired` oraz kolumna `household.disabled` (0/1).

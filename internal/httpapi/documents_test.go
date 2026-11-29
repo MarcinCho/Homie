@@ -409,3 +409,93 @@ func TestDocumentHouseholdIsolation(t *testing.T) {
 		t.Fatalf("B document audit rows: %d %v", n, err)
 	}
 }
+
+func TestDocumentQuotaAndUsage(t *testing.T) {
+	e := newEnv(t)
+	a := e.client(t)
+	setup(t, a)
+	b := e.secondHouseholdClient(t)
+
+	// Domyślnie quota=0 -> brak limitu (quotaBytes: null).
+	var usage struct {
+		FilesBytes int64  `json:"filesBytes"`
+		QuotaBytes *int64 `json:"quotaBytes"`
+	}
+	rec := a.do("GET", "/api/v1/household/usage", nil)
+	if rec.Code != 200 {
+		t.Fatalf("usage: %d %s", rec.Code, rec.Body)
+	}
+	decode(t, rec, &usage)
+	if usage.FilesBytes != 0 || usage.QuotaBytes != nil {
+		t.Fatalf("default usage: %+v", usage)
+	}
+
+	// Przy quota=0 duży upload (~25 MB) przechodzi bez przeszkód.
+	bigPDF := append([]byte("%PDF-1.4\n"), bytes.Repeat([]byte("A"), 24<<20)...)
+	rec = uploadDoc(t, a, map[string]string{"title": "Duży", "category": "other"}, "big.pdf", bigPDF)
+	if rec.Code != 201 {
+		t.Fatalf("25MB upload with quota=0: %d %s", rec.Code, rec.Body)
+	}
+	var bigDoc documentOut
+	decode(t, rec, &bigDoc)
+	if rec := a.do("DELETE", "/api/v1/documents/"+bigDoc.ID, nil); rec.Code != 204 {
+		t.Fatalf("delete big doc: %d", rec.Code)
+	}
+
+	// Ustawiamy limit na rozmiar jednego małego PDF + 5 B.
+	small := pdfContent("quota-1")
+	limit := int64(len(small) + 5)
+	e.docs.SetQuota(limit)
+
+	rec = uploadDoc(t, a, map[string]string{"title": "Pierwszy", "category": "other"}, "q1.pdf", small)
+	if rec.Code != 201 {
+		t.Fatalf("upload within quota: %d %s", rec.Code, rec.Body)
+	}
+	var doc1 documentOut
+	decode(t, rec, &doc1)
+
+	// GET /household/usage zwraca bieżące użycie i limit.
+	decode(t, a.do("GET", "/api/v1/household/usage", nil), &usage)
+	if usage.FilesBytes != doc1.Size || usage.QuotaBytes == nil || *usage.QuotaBytes != limit {
+		t.Fatalf("usage after upload: %+v", usage)
+	}
+
+	// Przekroczenie limitu -> 413 quota_exceeded z usedBytes/quotaBytes, brak pliku na dysku.
+	rec = uploadDoc(t, a, map[string]string{"title": "Drugi", "category": "other"}, "q2.pdf", small)
+	if rec.Code != 413 {
+		t.Fatalf("expected 413, got %d %s", rec.Code, rec.Body)
+	}
+	var qerr struct {
+		Code       string `json:"code"`
+		UsedBytes  int64  `json:"usedBytes"`
+		QuotaBytes int64  `json:"quotaBytes"`
+	}
+	decode(t, rec, &qerr)
+	if qerr.Code != "quota_exceeded" || qerr.UsedBytes != doc1.Size || qerr.QuotaBytes != limit {
+		t.Fatalf("quota error body: %+v", qerr)
+	}
+	entries, err := os.ReadDir(filepath.Join(e.filesDir, "documents"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 {
+		t.Fatalf("rejected upload must not leave file on disk: %d files", len(entries))
+	}
+
+	// Izolacja gospodarstw: B ma własny limit i nie widzi plików A.
+	decode(t, b.do("GET", "/api/v1/household/usage", nil), &usage)
+	if usage.FilesBytes != 0 {
+		t.Fatalf("household B should have 0 used bytes, got %d", usage.FilesBytes)
+	}
+	if rec := uploadDoc(t, b, map[string]string{"title": "B1", "category": "other"}, "b1.pdf", small); rec.Code != 201 {
+		t.Fatalf("household B upload within its own quota: %d %s", rec.Code, rec.Body)
+	}
+
+	// DELETE dokumentu A zwalnia miejsce i kolejny upload w A przechodzi.
+	if rec := a.do("DELETE", "/api/v1/documents/"+doc1.ID, nil); rec.Code != 204 {
+		t.Fatalf("delete doc1: %d", rec.Code)
+	}
+	if rec := uploadDoc(t, a, map[string]string{"title": "Po usunięciu", "category": "other"}, "q3.pdf", small); rec.Code != 201 {
+		t.Fatalf("upload after delete: %d %s", rec.Code, rec.Body)
+	}
+}

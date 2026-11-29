@@ -49,6 +49,7 @@ type env struct {
 	imp   *fakeImporter
 	ai    *fakeAI
 	files *documents.Files
+	docs  *documents.Service
 	// filesDir to surowy katalog plików serwisu dokumentów (do podglądu dysku w testach).
 	filesDir string
 	// cookFail makes the pantry hook of meal prep sessions fail while set.
@@ -114,9 +115,10 @@ func newEnv(t *testing.T) *env {
 	prep := mealprep.New(st, st, flakyHook{inner: pantrySvc, fail: fail}, clock.Now)
 	planSvc.SetPortions(prep)
 	paymentsSvc := finance.New(st, clock.Now)
-	deps := httpapi.Deps{Recipes: recipes, Products: products, Plan: planSvc, Nutrition: nutrition.New(st, products, clock.Now), Pantry: pantrySvc, MealPrep: prep, Shopping: shopping.New(st, st, pantrySvc, products), Tasks: tasks.New(st, clock.Now), Payments: paymentsSvc, Assets: assets.New(st, clock.Now), Importer: imp, Assistant: assistant.NewService(st, products, ai), Documents: documents.New(st, files, st, clock.Now), Calendar: calendar.New(st, clock.Now), Reminders: reminders.New(st, clock.Now, nil)}
+	docSvc := documents.New(st, files, st, clock.Now)
+	deps := httpapi.Deps{Recipes: recipes, Products: products, Plan: planSvc, Nutrition: nutrition.New(st, products, clock.Now), Pantry: pantrySvc, MealPrep: prep, Shopping: shopping.New(st, st, pantrySvc, products), Tasks: tasks.New(st, clock.Now), Payments: paymentsSvc, Assets: assets.New(st, clock.Now), Importer: imp, Assistant: assistant.NewService(st, products, ai), Documents: docSvc, Calendar: calendar.New(st, clock.Now), Reminders: reminders.New(st, clock.Now, nil)}
 	srv := httpapi.New(svc, deps, cfg, http.NotFoundHandler(), slog.New(slog.NewTextHandler(io.Discard, nil)))
-	return &env{srv: srv, st: st, svc: svc, clock: clock, imp: imp, ai: ai, files: files, filesDir: dir, cookFail: fail}
+	return &env{srv: srv, st: st, svc: svc, clock: clock, imp: imp, ai: ai, files: files, docs: docSvc, filesDir: dir, cookFail: fail}
 }
 
 // secondHouseholdClient creates an independent household with its own admin and logs in.

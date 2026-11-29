@@ -23,4 +23,6 @@ const (
 	AuditHouseholdDisabled       = "household_disabled"         // wyłączenie gospodarstwa przez operatora
 	AuditHouseholdEnabled        = "household_enabled"          // ponowne włączenie gospodarstwa przez operatora
 	AuditEmailSendFailed         = "email_send_failed"          // nieudana wysyłka e-maila SMTP (bez treści tokena)
+	AuditQuotaExceeded           = "quota_exceeded"             // odmowa uploadu dokumentu z powodu przekroczenia quoty gospodarstwa
+	AuditAccountDeleted          = "account_deleted"            // samodzielne usunięcie konta przez użytkownika (GDPR)
 )

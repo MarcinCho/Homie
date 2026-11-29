@@ -78,32 +78,50 @@ func (s *Store) SetRole(ctx context.Context, householdID, userID string, role do
 // them as cook from the household's plan. The user account itself is kept.
 func (s *Store) RemoveMember(ctx context.Context, householdID, userID string) error {
 	return s.inTx(ctx, func(tx *sql.Tx) error {
-		if err := s.lockAdmins(ctx, tx, householdID); err != nil {
+		return s.removeMemberTx(ctx, tx, householdID, userID)
+	})
+}
+
+// DeleteAccount removes the user's membership (using the same last-admin guard and
+// plan/task cleanup as RemoveMember) and permanently deletes the app_user row.
+// Foreign keys on session, membership, invite, nutrition, push_subscription,
+// reminder_settings and pending_registration cascade; document.created_by,
+// payment.paid_by, task.assignee_id and cook_user_id set to NULL.
+func (s *Store) DeleteAccount(ctx context.Context, householdID, userID string) error {
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		if err := s.removeMemberTx(ctx, tx, householdID, userID); err != nil {
 			return err
 		}
-		cur, err := s.memberRole(ctx, tx, householdID, userID)
+		return s.exec(ctx, tx, `DELETE FROM app_user WHERE id = ?`, userID)
+	})
+}
+
+func (s *Store) removeMemberTx(ctx context.Context, tx *sql.Tx, householdID, userID string) error {
+	if err := s.lockAdmins(ctx, tx, householdID); err != nil {
+		return err
+	}
+	cur, err := s.memberRole(ctx, tx, householdID, userID)
+	if err != nil {
+		return err
+	}
+	if cur == domain.RoleAdmin {
+		others, err := s.adminsExcluding(ctx, tx, householdID, userID)
 		if err != nil {
 			return err
 		}
-		if cur == domain.RoleAdmin {
-			others, err := s.adminsExcluding(ctx, tx, householdID, userID)
-			if err != nil {
-				return err
-			}
-			if others == 0 {
-				return ErrLastAdmin
-			}
+		if others == 0 {
+			return ErrLastAdmin
 		}
-		for _, q := range []string{
-			`UPDATE plan_entry SET cook_user_id = NULL WHERE household_id = ? AND cook_user_id = ?`,
-			`UPDATE task SET assignee_id = NULL WHERE household_id = ? AND assignee_id = ?`,
-			`DELETE FROM session WHERE household_id = ? AND user_id = ?`,
-			`DELETE FROM membership WHERE household_id = ? AND user_id = ?`,
-		} {
-			if err := s.exec(ctx, tx, q, householdID, userID); err != nil {
-				return err
-			}
+	}
+	for _, q := range []string{
+		`UPDATE plan_entry SET cook_user_id = NULL WHERE household_id = ? AND cook_user_id = ?`,
+		`UPDATE task SET assignee_id = NULL WHERE household_id = ? AND assignee_id = ?`,
+		`DELETE FROM session WHERE household_id = ? AND user_id = ?`,
+		`DELETE FROM membership WHERE household_id = ? AND user_id = ?`,
+	} {
+		if err := s.exec(ctx, tx, q, householdID, userID); err != nil {
+			return err
 		}
-		return nil
-	})
+	}
+	return nil
 }

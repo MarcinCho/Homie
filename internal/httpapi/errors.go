@@ -36,10 +36,23 @@ func writeError(w http.ResponseWriter, status int, code, msg string) {
 // fail maps service errors to HTTP responses. Unknown errors become 500 and are logged.
 func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 	var rl *auth.RateLimitedError
+	var qe *documents.QuotaError
 	switch {
 	case errors.As(err, &rl):
 		w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(rl.RetryAfter.Seconds()))))
 		writeError(w, http.StatusTooManyRequests, "rate_limited", "too many attempts, try again later")
+	case errors.As(err, &qe):
+		writeJSON(w, http.StatusRequestEntityTooLarge, struct {
+			Code       string `json:"code"`
+			Message    string `json:"message"`
+			UsedBytes  int64  `json:"usedBytes"`
+			QuotaBytes int64  `json:"quotaBytes"`
+		}{
+			Code:       "quota_exceeded",
+			Message:    "household storage quota exceeded",
+			UsedBytes:  qe.UsedBytes,
+			QuotaBytes: qe.QuotaBytes,
+		})
 	case errors.Is(err, auth.ErrInvalidCredentials):
 		writeError(w, http.StatusUnauthorized, "invalid_credentials", "invalid login or password")
 	case errors.Is(err, auth.ErrWrongPassword):

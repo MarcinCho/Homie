@@ -624,20 +624,8 @@ func (s *Service) ChangePassword(ctx context.Context, p Principal, currentPasswo
 	if err := ValidatePassword(newPassword); err != nil {
 		return err
 	}
-	u, err := s.st.UserByID(ctx, p.UserID)
-	if err != nil {
+	if _, err := s.verifyCurrentPassword(ctx, p.UserID, currentPassword); err != nil {
 		return err
-	}
-	ok := false
-	if utf8.RuneCountInString(currentPassword) <= MaxPasswordLen {
-		match, verr := s.verifyPassword(ctx, currentPassword, u.PasswordHash)
-		if verr != nil && ctx.Err() != nil {
-			return ctx.Err()
-		}
-		ok = verr == nil && match
-	}
-	if !ok {
-		return ErrWrongPassword
 	}
 	newHash, err := s.hashPassword(ctx, newPassword)
 	if err != nil {
@@ -648,6 +636,42 @@ func (s *Service) ChangePassword(ctx context.Context, p Principal, currentPasswo
 	}
 	s.audit(ctx, p.HouseholdID, p.UserID, domain.AuditPasswordChanged, "")
 	return nil
+}
+
+// DeleteAccount verifies the caller's password and permanently deletes their account
+// using the same last-admin guard and plan/task cleanup as RemoveMember.
+func (s *Service) DeleteAccount(ctx context.Context, p Principal, password string) error {
+	u, err := s.verifyCurrentPassword(ctx, p.UserID, password)
+	if err != nil {
+		return err
+	}
+	if err := s.st.DeleteAccount(ctx, p.HouseholdID, p.UserID); err != nil {
+		if errors.Is(err, store.ErrLastAdmin) {
+			return ErrLastAdmin
+		}
+		return err
+	}
+	s.audit(ctx, p.HouseholdID, p.UserID, domain.AuditAccountDeleted, "login="+u.Login)
+	return nil
+}
+
+func (s *Service) verifyCurrentPassword(ctx context.Context, userID, password string) (domain.User, error) {
+	u, err := s.st.UserByID(ctx, userID)
+	if err != nil {
+		return domain.User{}, err
+	}
+	ok := false
+	if utf8.RuneCountInString(password) <= MaxPasswordLen {
+		match, verr := s.verifyPassword(ctx, password, u.PasswordHash)
+		if verr != nil && ctx.Err() != nil {
+			return domain.User{}, ctx.Err()
+		}
+		ok = verr == nil && match
+	}
+	if !ok {
+		return domain.User{}, ErrWrongPassword
+	}
+	return u, nil
 }
 
 // ForgotPassword creates a password reset token and emails it when the login exists.

@@ -54,7 +54,18 @@ var (
 	ErrUnsupported = errors.New("documents: file type is not supported")
 	// ErrTooLarge oznacza plik powyżej limitu (handler mapuje go na 413 too_large).
 	ErrTooLarge = errors.New("documents: file is too large")
+	// ErrQuota oznacza przekroczenie limitu miejsca gospodarstwa (handler mapuje na 413 quota_exceeded).
+	ErrQuota = errors.New("documents: storage quota exceeded")
 )
+
+// QuotaError niesie obecne użycie i limit gospodarstwa przy odmowie uploadu.
+type QuotaError struct {
+	UsedBytes  int64
+	QuotaBytes int64
+}
+
+func (e *QuotaError) Error() string { return ErrQuota.Error() }
+func (e *QuotaError) Unwrap() error { return ErrQuota }
 
 // Viewer opisuje, kto woła serwis: gospodarstwo i rola z sesji. Domena nie zna
 // auth.Principal — handler tłumaczy principal na widza.
@@ -71,6 +82,7 @@ type Repo interface {
 	DocumentByID(ctx context.Context, householdID, id string) (domain.Document, error)
 	ListDocuments(ctx context.Context, householdID string, f domain.DocumentFilter, includeSensitive bool) ([]domain.Document, error)
 	DeleteDocument(ctx context.Context, householdID, id string) (string, error)
+	HouseholdFilesBytes(ctx context.Context, householdID string) (int64, error)
 	SealHousehold(ctx context.Context, householdID string, data []byte) ([]byte, error)
 	OpenHousehold(ctx context.Context, householdID string, sealed []byte) ([]byte, error)
 }
@@ -121,10 +133,11 @@ type UpdateInput struct {
 // Service realizuje przypadki użycia dokumentów. Działa na zaszyfrowanych plikach:
 // treść pojawia się w pamięci tylko na czas przetworzenia i wysłania.
 type Service struct {
-	repo  Repo
-	files *Files
-	audit Auditor
-	now   func() time.Time
+	repo       Repo
+	files      *Files
+	audit      Auditor
+	now        func() time.Time
+	quotaBytes int64
 }
 
 func New(repo Repo, files *Files, audit Auditor, now func() time.Time) *Service {
@@ -132,6 +145,14 @@ func New(repo Repo, files *Files, audit Auditor, now func() time.Time) *Service 
 		now = time.Now
 	}
 	return &Service{repo: repo, files: files, audit: audit, now: now}
+}
+
+// SetQuota ustawia limit bajtów dokumentów na gospodarstwo (0 lub ujemny = bez limitu).
+func (s *Service) SetQuota(bytes int64) {
+	if bytes < 0 {
+		bytes = 0
+	}
+	s.quotaBytes = bytes
 }
 
 func invalid(format string, a ...any) error {
@@ -163,6 +184,16 @@ func (s *Service) Upload(ctx context.Context, v Viewer, in UploadInput) (domain.
 	if err != nil {
 		return domain.Document{}, err
 	}
+	if s.quotaBytes > 0 {
+		used, err := s.repo.HouseholdFilesBytes(ctx, v.HouseholdID)
+		if err != nil {
+			return domain.Document{}, err
+		}
+		if used+int64(len(processed)) > s.quotaBytes {
+			s.auditDetails(ctx, v, domain.AuditQuotaExceeded, fmt.Sprintf("used=%d new=%d quota=%d", used, len(processed), s.quotaBytes))
+			return domain.Document{}, &QuotaError{UsedBytes: used, QuotaBytes: s.quotaBytes}
+		}
+	}
 	key, err := newStorageKey()
 	if err != nil {
 		return domain.Document{}, err
@@ -189,6 +220,19 @@ func (s *Service) Upload(ctx context.Context, v Viewer, in UploadInput) (domain.
 		return domain.Document{}, err
 	}
 	return d, nil
+}
+
+// Usage zwraca obecne użycie miejsca w Sejfie oraz skonfigurowany limit (nil gdy brak limitu).
+func (s *Service) Usage(ctx context.Context, v Viewer) (filesBytes int64, quotaBytes *int64, err error) {
+	used, err := s.repo.HouseholdFilesBytes(ctx, v.HouseholdID)
+	if err != nil {
+		return 0, nil, err
+	}
+	if s.quotaBytes > 0 {
+		q := s.quotaBytes
+		quotaBytes = &q
+	}
+	return used, quotaBytes, nil
 }
 
 // List zwraca dokumenty widoczne dla wołającego (członek nie dostaje wrażliwych).
@@ -328,12 +372,16 @@ func (s *Service) visible(ctx context.Context, v Viewer, id string) (domain.Docu
 // Szczegóły to identyfikator dokumentu — metadane są jawnym tekstem w bazie, więc nie
 // ujawniają niczego, czego audit nie widziałby w tabeli document.
 func (s *Service) auditEvent(ctx context.Context, v Viewer, typ, documentID string) {
+	s.auditDetails(ctx, v, typ, "document="+documentID)
+}
+
+func (s *Service) auditDetails(ctx context.Context, v Viewer, typ, details string) {
 	if s.audit == nil {
 		return
 	}
 	_ = s.audit.InsertAudit(ctx, domain.AuditEvent{
 		ID: auth.NewID(), HouseholdID: v.HouseholdID, UserID: v.UserID,
-		Type: typ, Details: "document=" + documentID, At: s.now(),
+		Type: typ, Details: details, At: s.now(),
 	})
 }
 
