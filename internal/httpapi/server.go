@@ -10,6 +10,7 @@ import (
 	"mealplan/internal/assistant"
 	"mealplan/internal/auth"
 	"mealplan/internal/config"
+	"mealplan/internal/finance"
 	"mealplan/internal/mealprep"
 	"mealplan/internal/nutrition"
 	"mealplan/internal/pantry"
@@ -28,6 +29,7 @@ type Deps struct {
 	Nutrition   *nutrition.Service
 	Pantry      *pantry.Service
 	MealPrep    *mealprep.Service
+	Payments    *finance.Service
 	Importer    Importer
 	Assistant   *assistant.Service
 	HealthCheck func(context.Context) error
@@ -135,6 +137,12 @@ func (s *Server) routes() []route {
 		{"GET /api/v1/assistant/ingredient-candidates", s.private(s.handleIngredientCandidates)},
 		{"GET /api/v1/assistant/product-batches", s.private(s.handleProductBatches)},
 		{"POST /api/v1/assistant/duplicates", s.private(s.handleAssistantDuplicates)},
+		{"GET /api/v1/payments", s.private(s.handleListPayments)},
+		{"POST /api/v1/payments", s.private(s.handleCreatePayment)},
+		{"GET /api/v1/payments/summary", s.private(s.handlePaymentSummary)},
+		{"GET /api/v1/payments/{id}", s.private(s.handleGetPayment)},
+		{"PATCH /api/v1/payments/{id}", s.private(s.handlePatchPayment)},
+		{"DELETE /api/v1/payments/{id}", s.private(s.handleDeletePayment)},
 	}
 }
 

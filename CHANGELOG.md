@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Płatności — backend
+
+- **Migracja `0015_payments.sql` i warstwa store**: tabela `payment` (izolacja gospodarstw, kwoty w groszach `amount_cents`, kierunek `out`/`in`, kategorie, termin `due_date`, opcjonalna cykliczność `month`/`year`, statusy `pending`/`paid`/`skipped`, `paid_on`/`paid_by`), CRUD, filtrowanie, sortowanie (`due_date` NULLS LAST, `created_at` DESC), atomowe `CompletePayment` oraz `PaymentSummary`.
+- **Domena `internal/finance`**: walidacja wejścia, przejścia statusów (`paid` tworzy następną instancję cykliczną z przycinaniem końca miesiąca; `pending` czyści `paid_on`/`paid_by`; `skipped` zamyka bez nowej instancji).
+- **API `/api/v1/payments`**: `GET/POST /payments`, `GET/PATCH/DELETE /payments/{id}`, `GET /payments/summary?month=YYYY-MM`, kontrakt w `api/openapi.yaml` i opis w `docs/api.md`.
+
 ### Fundamenty bezpieczeństwa (Etap 1)
 
 - **Sejf danych (`internal/vault`)**: szyfrowanie w spoczynku jest zawsze włączone. Klucz serwera (KEK, 32 bajty) przychodzi z `HOMIE_MASTER_KEY` (base64) albo `HOMIE_MASTER_KEY_FILE`; gdy obu brak, pierwsze uruchomienie generuje plik `homie.key` (0600) obok pliku bazy z ostrzeżeniem w logu. Sekrety gospodarstwa szyfruje losowy klucz per gospodarstwo (DEK), w bazie leżący wyłącznie zawinięty KEK-iem (nowa tabela `household_key`, tworzona leniwie).

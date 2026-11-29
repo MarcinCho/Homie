@@ -1200,6 +1200,126 @@ paths:
         "422": { $ref: "#/components/responses/Unprocessable" }
         "429": { $ref: "#/components/responses/RateLimited" }
         "502": { $ref: "#/components/responses/BadGateway" }
+  /api/v1/payments:
+    get:
+      summary: List household payments
+      security: [{ session: [] }]
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [pending, paid, skipped, all], default: pending }
+        - name: direction
+          in: query
+          schema: { type: string, enum: [out, in] }
+        - name: category
+          in: query
+          schema: { type: string, enum: [housing, utilities, subscriptions, transport, health, insurance, other] }
+        - name: due_before
+          in: query
+          schema: { type: string, format: date }
+        - name: overdue
+          in: query
+          schema: { type: boolean }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaymentList" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+    post:
+      summary: Create a payment
+      security: [{ session: [], csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PaymentCreateRequest" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Payment" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Csrf" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/payments/summary:
+    get:
+      summary: Monthly summary of paid payments
+      security: [{ session: [] }]
+      parameters:
+        - name: month
+          in: query
+          required: true
+          schema: { type: string, example: "2026-11" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaymentSummary" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/payments/{id}:
+    get:
+      summary: Get a single payment
+      security: [{ session: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Payment" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      summary: Update a payment or change its status
+      description: Transitioning status to paid on a recurring payment creates the next pending instance in the same transaction (returned in next). Transitioning to pending clears paid_on and paid_by.
+      security: [{ session: [], csrf: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PaymentPatchRequest" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Payment" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Csrf" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+    delete:
+      summary: Delete a payment
+      security: [{ session: [], csrf: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Csrf" }
+        "404": { $ref: "#/components/responses/NotFound" }
 components:
   securitySchemes:
     session: { type: apiKey, in: cookie, name: homie_session }
@@ -1882,3 +2002,65 @@ components:
           type: integer
           minimum: 0
           description: Recipe meals of the previous week not marked done; part of the stock may still be needed for them.
+    Payment:
+      type: object
+      required: [id, title, direction, amount_cents, category, due_date, recur_interval, recur_unit, status, paid_on, paid_by, notes, created_at, updated_at, created_by]
+      properties:
+        id: { type: string }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        direction: { type: string, enum: [out, in] }
+        amount_cents: { type: integer, minimum: 1, maximum: 100000000 }
+        category: { type: string, enum: [housing, utilities, subscriptions, transport, health, insurance, other] }
+        due_date: { type: string, format: date, nullable: true }
+        recur_interval: { type: integer, minimum: 1, nullable: true }
+        recur_unit: { type: string, enum: [month, year], nullable: true }
+        status: { type: string, enum: [pending, paid, skipped] }
+        paid_on: { type: string, format: date, nullable: true }
+        paid_by: { type: string, nullable: true }
+        notes: { type: string, maxLength: 2000 }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        created_by: { type: string, nullable: true }
+        next: { $ref: "#/components/schemas/Payment" }
+    PaymentCreateRequest:
+      type: object
+      required: [title, direction, amount_cents]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        direction: { type: string, enum: [out, in] }
+        amount_cents: { type: integer, minimum: 1, maximum: 100000000 }
+        category: { type: string, enum: [housing, utilities, subscriptions, transport, health, insurance, other], default: other }
+        due_date: { type: string, format: date, nullable: true }
+        recur_interval: { type: integer, minimum: 1, nullable: true }
+        recur_unit: { type: string, enum: [month, year], nullable: true }
+        notes: { type: string, maxLength: 2000 }
+    PaymentPatchRequest:
+      type: object
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        direction: { type: string, enum: [out, in] }
+        amount_cents: { type: integer, minimum: 1, maximum: 100000000 }
+        category: { type: string, enum: [housing, utilities, subscriptions, transport, health, insurance, other] }
+        due_date: { type: string, format: date, nullable: true }
+        recur_interval: { type: integer, minimum: 1, nullable: true }
+        recur_unit: { type: string, enum: [month, year], nullable: true }
+        status: { type: string, enum: [pending, paid, skipped] }
+        paid_on: { type: string, format: date, nullable: true }
+        notes: { type: string, maxLength: 2000 }
+    PaymentList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Payment" }
+    PaymentSummary:
+      type: object
+      required: [inCents, outCents, byCategory]
+      properties:
+        inCents: { type: integer, minimum: 0 }
+        outCents: { type: integer, minimum: 0 }
+        byCategory:
+          type: object
+          additionalProperties: { type: integer, minimum: 0 }
+          description: Sum of paid outgoing payments per category in the requested month.

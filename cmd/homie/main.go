@@ -21,6 +21,7 @@ import (
 	"mealplan/internal/backup"
 	"mealplan/internal/config"
 	"mealplan/internal/domain"
+	"mealplan/internal/finance"
 	"mealplan/internal/httpapi"
 	"mealplan/internal/importer"
 	"mealplan/internal/mealprep"
@@ -149,9 +150,10 @@ func run(log *slog.Logger) error {
 	shoppingSvc.SetSessions(st)
 	assistantSvc := assistant.NewService(st, products, assistant.NewOpenRouter(&http.Client{Timeout: 60 * time.Second}))
 	assistantSvc.SetAudit(st)
+	paymentsSvc := finance.New(st, nil)
 	srv := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           httpapi.New(svc, httpapi.Deps{Recipes: recipe.New(st, nil), Products: products, Plan: planSvc, Nutrition: nutrition.New(st, products, nil), Pantry: pantrySvc, MealPrep: prepSvc, Shopping: shoppingSvc, Importer: importer.New(), Assistant: assistantSvc, HealthCheck: db.PingContext}, cfg, spa.Handler(dist), log).Handler(),
+		Handler:           httpapi.New(svc, httpapi.Deps{Recipes: recipe.New(st, nil), Products: products, Plan: planSvc, Nutrition: nutrition.New(st, products, nil), Pantry: pantrySvc, MealPrep: prepSvc, Shopping: shoppingSvc, Payments: paymentsSvc, Importer: importer.New(), Assistant: assistantSvc, HealthCheck: db.PingContext}, cfg, spa.Handler(dist), log).Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,

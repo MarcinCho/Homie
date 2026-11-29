@@ -19,6 +19,7 @@ import (
 	"mealplan/internal/auth"
 	"mealplan/internal/config"
 	"mealplan/internal/domain"
+	"mealplan/internal/finance"
 	"mealplan/internal/httpapi"
 	"mealplan/internal/mealprep"
 	"mealplan/internal/nutrition"
@@ -102,7 +103,8 @@ func newEnv(t *testing.T) *env {
 	fail := &atomic.Bool{}
 	prep := mealprep.New(st, st, flakyHook{inner: pantrySvc, fail: fail}, clock.Now)
 	planSvc.SetPortions(prep)
-	deps := httpapi.Deps{Recipes: recipes, Products: products, Plan: planSvc, Nutrition: nutrition.New(st, products, clock.Now), Pantry: pantrySvc, MealPrep: prep, Shopping: shopping.New(st, st, pantrySvc, products), Importer: imp, Assistant: assistant.NewService(st, products, ai)}
+	paymentsSvc := finance.New(st, clock.Now)
+	deps := httpapi.Deps{Recipes: recipes, Products: products, Plan: planSvc, Nutrition: nutrition.New(st, products, clock.Now), Pantry: pantrySvc, MealPrep: prep, Shopping: shopping.New(st, st, pantrySvc, products), Payments: paymentsSvc, Importer: imp, Assistant: assistant.NewService(st, products, ai)}
 	srv := httpapi.New(svc, deps, cfg, http.NotFoundHandler(), slog.New(slog.NewTextHandler(io.Discard, nil)))
 	return &env{srv: srv, st: st, svc: svc, clock: clock, imp: imp, ai: ai, cookFail: fail}
 }
