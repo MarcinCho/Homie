@@ -33,6 +33,7 @@ import (
 	"mealplan/internal/shopping"
 	"mealplan/internal/spa"
 	"mealplan/internal/store"
+	"mealplan/internal/tasks"
 	"mealplan/internal/vault"
 	"mealplan/web"
 )
@@ -155,7 +156,7 @@ func run(log *slog.Logger) error {
 	docSvc := documents.New(st, documents.NewFiles(cfg.FilesDir), st, nil)
 	srv := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           httpapi.New(svc, httpapi.Deps{Recipes: recipe.New(st, nil), Products: products, Plan: planSvc, Nutrition: nutrition.New(st, products, nil), Pantry: pantrySvc, MealPrep: prepSvc, Shopping: shoppingSvc, Importer: importer.New(), Assistant: assistantSvc, Documents: docSvc, HealthCheck: db.PingContext}, cfg, spa.Handler(dist), log).Handler(),
+		Handler:           httpapi.New(svc, httpapi.Deps{Recipes: recipe.New(st, nil), Products: products, Plan: planSvc, Nutrition: nutrition.New(st, products, nil), Pantry: pantrySvc, MealPrep: prepSvc, Shopping: shoppingSvc, Tasks: tasks.New(st, nil), Importer: importer.New(), Assistant: assistantSvc, Documents: docSvc, HealthCheck: db.PingContext}, cfg, spa.Handler(dist), log).Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,

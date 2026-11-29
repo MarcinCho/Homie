@@ -1311,6 +1311,99 @@ paths:
             image/png: { schema: { type: string, format: binary } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /api/v1/tasks:
+    get:
+      summary: List household tasks
+      security: [{ session: [] }]
+      parameters:
+        - in: query
+          name: status
+          schema: { type: string, enum: [open, done, cancelled, all], default: open }
+        - in: query
+          name: assignee_id
+          schema: { type: string }
+        - in: query
+          name: category
+          schema: { type: string, enum: [chores, paperwork, maintenance, shopping, other] }
+        - in: query
+          name: due_before
+          schema: { type: string, format: date }
+        - in: query
+          name: overdue
+          schema: { type: boolean }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TaskList" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+    post:
+      summary: Create a task
+      security: [{ session: [], csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TaskCreateInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Task" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Csrf" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/tasks/{id}:
+    get:
+      summary: Get task details
+      security: [{ session: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Task" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      summary: Update task metadata or status
+      security: [{ session: [], csrf: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TaskPatchInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Task" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Csrf" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+    delete:
+      summary: Delete a task
+      security: [{ session: [], csrf: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Csrf" }
+        "404": { $ref: "#/components/responses/NotFound" }
 components:
   securitySchemes:
     session: { type: apiKey, in: cookie, name: homie_session }
@@ -1457,6 +1550,56 @@ components:
         notes: { type: string, maxLength: 2000 }
         tags: { type: array, items: { type: string, maxLength: 40 }, maxItems: 10 }
         sensitive: { type: boolean, description: Admin only (403 for members) }
+    Task:
+      type: object
+      required: [id, title, description, assigneeId, dueDate, priority, category, recurrenceInterval, recurrenceUnit, status, doneAt, doneBy, createdAt, updatedAt, createdBy]
+      properties:
+        id: { type: string }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, maxLength: 2000 }
+        assigneeId: { type: string, nullable: true }
+        dueDate: { type: string, format: date, nullable: true }
+        priority: { type: string, enum: [low, normal, high] }
+        category: { type: string, enum: [chores, paperwork, maintenance, shopping, other] }
+        recurrenceInterval: { type: integer, minimum: 1, nullable: true }
+        recurrenceUnit: { type: string, enum: [day, week, month], nullable: true }
+        status: { type: string, enum: [open, done, cancelled] }
+        doneAt: { type: string, format: date-time, nullable: true }
+        doneBy: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        createdBy: { type: string, nullable: true }
+    TaskList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Task" }
+    TaskCreateInput:
+      type: object
+      required: [title]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, maxLength: 2000 }
+        assigneeId: { type: string, nullable: true }
+        dueDate: { type: string, format: date, nullable: true }
+        priority: { type: string, enum: [low, normal, high], default: normal }
+        category: { type: string, enum: [chores, paperwork, maintenance, shopping, other], default: other }
+        recurrenceInterval: { type: integer, minimum: 1, nullable: true }
+        recurrenceUnit: { type: string, enum: [day, week, month], nullable: true }
+    TaskPatchInput:
+      type: object
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, maxLength: 2000 }
+        assigneeId: { type: string, nullable: true }
+        dueDate: { type: string, format: date, nullable: true }
+        priority: { type: string, enum: [low, normal, high] }
+        category: { type: string, enum: [chores, paperwork, maintenance, shopping, other] }
+        recurrenceInterval: { type: integer, minimum: 1, nullable: true }
+        recurrenceUnit: { type: string, enum: [day, week, month], nullable: true }
+        status: { type: string, enum: [open, done, cancelled] }
     PrepAllocation:
       type: object
       required: [entryId, date, slot, servings]

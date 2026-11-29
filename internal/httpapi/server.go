@@ -18,6 +18,7 @@ import (
 	"mealplan/internal/product"
 	"mealplan/internal/recipe"
 	"mealplan/internal/shopping"
+	"mealplan/internal/tasks"
 )
 
 // Deps carries the use-case services the handlers call.
@@ -29,6 +30,7 @@ type Deps struct {
 	Nutrition   *nutrition.Service
 	Pantry      *pantry.Service
 	MealPrep    *mealprep.Service
+	Tasks       *tasks.Service
 	Importer    Importer
 	Assistant   *assistant.Service
 	Documents   *documents.Service
@@ -143,6 +145,11 @@ func (s *Server) routes() []route {
 		{"GET /api/v1/documents/{id}/file", s.private(s.handleDownloadDocument)},
 		{"PATCH /api/v1/documents/{id}", s.private(s.handlePatchDocument)},
 		{"DELETE /api/v1/documents/{id}", s.private(s.handleDeleteDocument)},
+		{"GET /api/v1/tasks", s.private(s.handleListTasks)},
+		{"POST /api/v1/tasks", s.private(s.handleCreateTask)},
+		{"GET /api/v1/tasks/{id}", s.private(s.handleGetTask)},
+		{"PATCH /api/v1/tasks/{id}", s.private(s.handlePatchTask)},
+		{"DELETE /api/v1/tasks/{id}", s.private(s.handleDeleteTask)},
 	}
 }
 

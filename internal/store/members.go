@@ -96,6 +96,7 @@ func (s *Store) RemoveMember(ctx context.Context, householdID, userID string) er
 		}
 		for _, q := range []string{
 			`UPDATE plan_entry SET cook_user_id = NULL WHERE household_id = ? AND cook_user_id = ?`,
+			`UPDATE task SET assignee_id = NULL WHERE household_id = ? AND assignee_id = ?`,
 			`DELETE FROM session WHERE household_id = ? AND user_id = ?`,
 			`DELETE FROM membership WHERE household_id = ? AND user_id = ?`,
 		} {

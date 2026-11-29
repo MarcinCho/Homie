@@ -10,6 +10,12 @@
 - **Uprawnienia i audyt**: dokument `sensitive` widzi i usuwa wyłącznie administrator (dla członka `404`, jak obcy zasób); flagę `sensitive` zmienia tylko administrator (`403` dla członka). Szczegóły i pobranie pliku zapisują zdarzenia `document_opened`/`document_downloaded` (gospodarstwo, użytkownik, dokument); lista nie zapisuje zdarzeń. Izolacja gospodarstw testowana end-to-end (obcy dokument: `404` na szczegółach, pobieraniu, zmianie i usunięciu).
 - Migracja `0013_documents.sql` (przenośna SQLite/Postgres); nowe kody błędów: `too_large` (413, plik >25 MB) i `unsupported_type` (415). Opis: [API](docs/api.md#dokumenty-sejf), [Bezpieczeństwo](docs/security.md#dokumenty-sejf), [Tryby i konfiguracja](docs/modes.md#katalog-plików-homie_files_dir).
 
+### Zadania i obowiązki — backend
+
+- **Migracja `0014_tasks.sql`**: tabela `task` z izolacją gospodarstw (`household_id`), wykonawcą (`assignee_id` z `ON DELETE SET NULL`), terminem, priorytetem, kategorią, spójną cyklicznością (`recurrence_interval`, `recurrence_unit`) i statusem (`open`, `done`, `cancelled`).
+- **Domena `internal/tasks` i persystencja w `internal/store`**: walidacja pól i przynależności wykonawcy do gospodarstwa; atomowe ukończenie zadania cyklicznego tworzące w tej samej transakcji następną otwartą instancję (`max(dueDate, dziś) + interwał`); ponowne otwarcie czyszczące `doneAt`/`doneBy`.
+- **API `/api/v1/tasks` i `/api/v1/tasks/{id}`**: `GET` z filtrami (`status`, `assignee_id`, `category`, `due_before`, `overdue`) i sortowaniem (`due_date` NULLS LAST rosnąco, potem `created_at` DESC), `POST`, `GET`, `PATCH` oraz `DELETE`; zaktualizowano `api/openapi.yaml` i `docs/api.md`.
+
 ### Fundamenty bezpieczeństwa (Etap 1)
 
 - **Sejf danych (`internal/vault`)**: szyfrowanie w spoczynku jest zawsze włączone. Klucz serwera (KEK, 32 bajty) przychodzi z `HOMIE_MASTER_KEY` (base64) albo `HOMIE_MASTER_KEY_FILE`; gdy obu brak, pierwsze uruchomienie generuje plik `homie.key` (0600) obok pliku bazy z ostrzeżeniem w logu. Sekrety gospodarstwa szyfruje losowy klucz per gospodarstwo (DEK), w bazie leżący wyłącznie zawinięty KEK-iem (nowa tabela `household_key`, tworzona leniwie).
