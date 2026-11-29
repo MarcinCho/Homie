@@ -281,9 +281,10 @@ func TestDeleteAccount(t *testing.T) {
 	if _, err := svc.Login(ctx, "member@example.com", goodPassword, "10.0.0.1"); !errors.Is(err, ErrInvalidCredentials) {
 		t.Fatalf("expected ErrInvalidCredentials after delete, got %v", err)
 	}
-	// Zdarzenie account_deleted zapisane z loginem w details.
+	// Zdarzenie account_deleted zapisane z loginem w details. Rebind: testy biegają też na Postgresie.
 	var details string
-	if err := st.DB().QueryRow(`SELECT details FROM audit_event WHERE type = 'account_deleted' AND user_id = ?`, memP.UserID).Scan(&details); err != nil || !strings.Contains(details, "member@example.com") {
+	q := st.DB().Rebind(`SELECT details FROM audit_event WHERE type = 'account_deleted' AND user_id = ?`)
+	if err := st.DB().QueryRow(q, memP.UserID).Scan(&details); err != nil || !strings.Contains(details, "member@example.com") {
 		t.Fatalf("account_deleted audit: details=%q err=%v", details, err)
 	}
 }
