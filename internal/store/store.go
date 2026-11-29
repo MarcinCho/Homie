@@ -6,6 +6,8 @@ import (
 	"errors"
 	"strings"
 	"time"
+
+	"mealplan/internal/vault"
 )
 
 var (
@@ -20,11 +22,21 @@ var (
 type Store struct {
 	db        *DB
 	secretKey []byte
+	vault     *vault.Vault
 }
 
 func New(db *DB) *Store { return &Store{db: db} }
 
-// WithSecretKey configures an optional 32-byte key used to encrypt stored API keys.
+// WithVault podłącza sejf (KEK). Sekrety gospodarstw są wtedy szyfrowane DEK-iem (enc:v2:);
+// bez sejfu zapis sekretu jest odrzucany, a odczyt starych formatów nadal działa. Serwer
+// zawsze ma sejf — Load wygeneruje klucz, jeśli go zabraknie (secure by default).
+func (s *Store) WithVault(v *vault.Vault) *Store {
+	s.vault = v
+	return s
+}
+
+// WithSecretKey configures the optional legacy key (HOMIE_SECRET_KEY) used ONLY to read
+// old enc:v1: blobs. New secrets are sealed with the household DEK (see WithVault).
 func (s *Store) WithSecretKey(key []byte) *Store {
 	if len(key) == 0 {
 		s.secretKey = nil

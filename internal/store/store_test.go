@@ -2,6 +2,7 @@ package store_test
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"sync"
 	"testing"
@@ -10,13 +11,28 @@ import (
 	"mealplan/internal/domain"
 	"mealplan/internal/store"
 	"mealplan/internal/store/storetest"
+	"mealplan/internal/vault"
 )
 
 var now = time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC)
 
 func newStore(t *testing.T) *store.Store {
 	t.Helper()
-	return store.New(storetest.Open(t))
+	return store.New(storetest.Open(t)).WithVault(testVault(t, 1))
+}
+
+// testVault buduje sejf z ustalonym KEK-iem (seed wybiera klucz) — powtarzalnie w testach.
+func testVault(t *testing.T, seed byte) *vault.Vault {
+	t.Helper()
+	raw := make([]byte, 32)
+	for i := range raw {
+		raw[i] = seed + byte(i)
+	}
+	v, err := vault.Load(vault.Options{MasterKey: base64.StdEncoding.EncodeToString(raw)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return v
 }
 
 func user(id, login string) domain.User {

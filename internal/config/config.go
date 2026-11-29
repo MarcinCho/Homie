@@ -28,6 +28,8 @@ type Config struct {
 	SessionMax     time.Duration
 	TrustedProxies []netip.Prefix
 	SecretKey      []byte
+	MasterKey      string // HOMIE_MASTER_KEY: base64 klucza KEK (dokładnie 32 B po dekodowaniu)
+	MasterKeyFile  string // HOMIE_MASTER_KEY_FILE: plik z base64 klucza KEK
 }
 
 // Nazwa pliku bazy zachowuje starą nazwę projektu: zmiana na homie.db utworzyłaby
@@ -89,6 +91,11 @@ func Load(getenv func(string) string) (Config, error) {
 		sum := sha256.Sum256([]byte(v))
 		c.SecretKey = sum[:]
 	}
+	// KEK sejfu (szyfrowanie w spoczynku): wartość albo plik; walidację base64 i długości
+	// robi vault.Load, żeby komunikat błędu wskazywał jedno miejsce. Oba ustawione naraz
+	// to błąd — rozstrzyga go vault.
+	c.MasterKey = getenv("HOMIE_MASTER_KEY")
+	c.MasterKeyFile = getenv("HOMIE_MASTER_KEY_FILE")
 	return c, nil
 }
 

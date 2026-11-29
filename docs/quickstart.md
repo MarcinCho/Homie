@@ -42,6 +42,8 @@ HOMIE_COOKIE_SECURE=false ./bin/homie
 
 Domyślnie baza to plik `mealplan.db` w katalogu, z którego uruchamiasz program (wraz z plikami `-wal` i `-shm`). Adres nasłuchu to `:8080`. Pełna lista zmiennych jest w [Tryby i konfiguracja](modes.md), np. `HOMIE_ADDR`, `HOMIE_DB_DSN`.
 
+Przy pierwszym uruchomieniu program generuje też plik `homie.key` (klucz szyfrowania danych w spoczynku) obok bazy i przypomina o tym w logu. Zapisz ten plik razem z kopiami zapasowymi albo ustaw `HOMIE_MASTER_KEY` — utrata klucza oznacza nieodwracalną utratę zaszyfrowanych danych (szczegóły: [Bezpieczeństwo](security.md)).
+
 ## Pierwsze uruchomienie
 
 ```mermaid
@@ -102,19 +104,45 @@ Przechodzisz ze starego wdrożenia Mealplana? Twoje dane są w wolumenie `mealpl
 
 Polityka `restart: unless-stopped` (w `docker run`: `--restart unless-stopped`) uruchamia aplikację ponownie po restarcie komputera i po awarii, dopóki sam jej nie zatrzymasz.
 
-## Dane, kopie zapasowe, aktualizacje, logi
+## Kopia zapasowa i odtwarzanie
 
-Wszystkie dane to baza SQLite: `/data/mealplan.db` (plus `-wal` i `-shm`, jeśli istnieją) w wolumenie `homie-data`.
+`homie backup` tworzy szyfrowaną kopię: baza (spójna, przez `VACUUM INTO` — można robić kopię bez zatrzymywania aplikacji) plus katalog plików. Archiwum szyfruje klucz wywiedziony z KEK-a sejfu, więc złośliwiec z samym plikiem `.homiebak` nic nie odczyta.
 
-Kopia zapasowa (zatrzymaj kontener, skopiuj pliki, uruchom ponownie):
+### Kopia (selfhost, kod źródłowy)
 
 ```bash
-docker stop homie
-docker run --rm -v homie-data:/data -v "$PWD":/backup busybox sh -c 'cp /data/mealplan.db* /backup/'
-docker start homie
+export HOMIE_MASTER_KEY=$(head -c 32 /dev/urandom | base64)   # dopóki nie masz klucza w menedżerze haseł
+homie backup --out /backup/homie-$(date +%F).homiebak
 ```
 
-Kopiowanie działającej bazy nie jest bezpieczne, bo plik `-wal` może zawierać zmiany jeszcze nieprzeniesione do głównego pliku. Aby przywrócić dane, zatrzymaj kontener i skopiuj pliki z powrotem do `/data` (właścicielem ma być uid 65532).
+Jeżeli nie ustawisz `HOMIE_MASTER_KEY` (albo `HOMIE_MASTER_KEY_FILE`), program użyje pliku `homie.key` z katalogu danych (przy pierwszym starcie sam go wygenerował). Klucz trzymaj **osobno od kopii**: zapisz go w menedżerze haseł, a przy kopiach na dysk zewnętrzny nie trzymaj klucza na tym samym nośniku.
+
+### Kopia (Docker)
+
+```bash
+docker run --rm -v homie-data:/data -v "$PWD":/backup homie backup --out /backup/homie-$(date +%F).homiebak
+```
+
+Kopia działa także przy działającym kontenerze (spójny zrzut `VACUUM INTO`). Zdarzenie `backup_created` (albo `backup_failed`) zapisuje się w dzienniku audytu aplikacji.
+
+### Odtwarzanie krok po kroku
+
+1. Zainstaluj Homie (ten sam albo nowszy obraz) na pustym wolumenie — nie podmieniaj danych „na gorąco".
+2. Ustaw klucz, którym powstawała kopia: `HOMIE_MASTER_KEY` (z menedżera haseł) albo `HOMIE_MASTER_KEY_FILE`. Bez klucza odtwarzanie nie powiedzie się — archiwum jest szyfrowane.
+3. Zweryfikuj i rozpakuj archiwum do katalogu roboczego (nigdy bezpośrednio do `/data`):
+   ```bash
+   homie restore homie-2026-01-01.homiebak --out /restore/homie
+   ```
+   Polecenie sprawdza nagłówek, odszyfrowuje, weryfikuje SHA-256 i dopiero wtedy wypakowuje. Po zmienionym bajcie albo złym kluczu kończy się błędem i niczego nie zostawia.
+4. Zatrzymaj kontener/serwer aplikacji.
+5. Podmień dane: skopiuj `mealplan.db` i katalog `files/` (jeśli jest) do wolumenu danych (`/data`; w Dockerze właścicielem ma być uid 65532). Stare pliki bazy (`-wal`, `-shm`) usuń.
+6. Uruchom aplikację z kluczem z punktu 2 i sprawdź `curl -s localhost:8080/api/v1/healthz` oraz log (`docker logs homie`).
+
+Kopie zrobione przed rotacją klucza (`homie keys rotate`) odtwarzasz **starym** kluczem — dlatego stary KEK zachowujesz w menedżerze haseł jeszcze przez kilka cykli kopii.
+
+## Dane, aktualizacje, logi
+
+Wszystkie dane to baza SQLite: `/data/mealplan.db` (plus `-wal` i `-shm`, jeśli istnieją) w wolumenie `homie-data` oraz (od Etapu 2) katalog plików `/data/files`. Do kopii zapasowych służy `homie backup` (sekcja wyżej). Ręczne kopiowanie plików bazy (zatrzymaj kontener, skopiuj, uruchom ponownie) jest awaryjną alternatywą — kopiowanie działającej bazy nie jest bezpieczne, bo plik `-wal` może zawierać zmiany jeszcze nieprzeniesione do głównego pliku. Ręcznie odtworzoną bazę z sekretami zapisanymi przed sejfem (`enc:v1:`) odczytasz tylko z ustawionym `HOMIE_SECRET_KEY` (zobacz [Bezpieczeństwo](security.md)).
 
 Aktualizacja: pobierz nowe zmiany, zbuduj obraz i utwórz kontener ponownie. Migracje bazy uruchamiają się automatycznie przy starcie. Wolumen zostaje.
 

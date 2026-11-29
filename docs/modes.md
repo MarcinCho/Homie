@@ -27,6 +27,9 @@ flowchart TD
 | `HOMIE_ADDR` | `:8080` | adres nasłuchu |
 | `HOMIE_DB_DRIVER` | `sqlite` | `sqlite` lub `postgres` |
 | `HOMIE_DB_DSN` | `file:mealplan.db?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)` | połączenie z bazą (w obrazie Docker: plik `/data/mealplan.db`). Nazwa pliku bazy zachowuje starą nazwę projektu, żeby istniejące instalacje nie straciły danych |
+| `HOMIE_MASTER_KEY` | brak | klucz szyfrujący klucze (KEK) sejfu: base64, dokładnie 32 bajty po dekodowaniu. Ustawienie obu tej zmiennej i `HOMIE_MASTER_KEY_FILE` to błąd startu |
+| `HOMIE_MASTER_KEY_FILE` | brak | plik z kluczem KEK w base64; alternatywa dla zmiennej (wygodna pod Dockera: montowany plik) |
+| `HOMIE_SECRET_KEY` | brak | **tylko do odczytu starych blobów `enc:v1:`** (sekrety sprzed sejfu). Nie używa się go już do nowych zapisów — one idą zawsze przez sejf (DEK gospodarstwa). Po podniesieniu danych do `enc:v2:` można go usunąć |
 | `HOMIE_COOKIE_SECURE` | `true` | ciastka tylko przez HTTPS; ustaw `false` tylko do lokalnych testów po HTTP |
 | `HOMIE_SESSION_IDLE` | `168h` | wygaśnięcie po bezczynności |
 | `HOMIE_SESSION_MAX` | `720h` | maksymalny wiek sesji (nie krótszy niż `HOMIE_SESSION_IDLE`) |
@@ -35,4 +38,8 @@ Zmienne mają prefix `HOMIE_`; przed rebrandingiem (do wersji „Mealplan") był
 
 Czasy podajemy w formacie Go (`168h`, `30m`).
 
-Klucz OpenRouter dla asystenta produktów nie jest zmienną środowiskową: administrator ustawia go w aplikacji (menu konta → Ustawienia gospodarstwa → „Asystent produktów (OpenRouter)”), osobno dla każdego gospodarstwa. Zobacz [Bezpieczeństwo](security.md).
+### Klucz sejfu (HOMIE_MASTER_KEY)
+
+Szyfrowanie w spoczynku jest zawsze włączone. KEK przychodzi z `HOMIE_MASTER_KEY` (base64, 32 bajty: `head -c 32 /dev/urandom | base64`) albo z pliku `HOMIE_MASTER_KEY_FILE`. Gdy obu nie ma, pierwsze uruchomienie generuje plik `homie.key` (0600) obok pliku bazy SQLite — dla Postgresa w katalogu roboczym — i ostrzega w logu: wygenerowany klucz leży wtedy w tym samym wolumenie co baza, więc wzmocnij to przeniesieniem klucza poza wolumen i osobną kopią w menedżerze haseł. **Utrata klucza = nieodwracalna utrata zaszyfrowanych danych.** Rotacja: `homie keys rotate --new-key …` (zatrzymaj serwer, uruchom z nowym kluczem; stary klucz zachowaj chwilę dla starszych kopii zapasowych). Szczegóły: [Bezpieczeństwo](security.md).
+
+Klucz OpenRouter dla asystenta produktów nie jest zmienną środowiskową: administrator ustawia go w aplikacji (menu konta → Ustawienia gospodarstwa → „Asystent produktów (OpenRouter)"), osobno dla każdego gospodarstwa; aplikacja szyfruje go DEK-iem gospodarstwa (`enc:v2:`), a `HOMIE_SECRET_KEY` służy tylko do odczytu starych zapisów. Zobacz [Bezpieczeństwo](security.md).

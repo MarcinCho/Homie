@@ -37,11 +37,12 @@ func TestOpenSQLiteSetsWALAndBusyTimeout(t *testing.T) {
 	}
 }
 
-func TestAssistantSecretEncryptionAndPlaintextFallback(t *testing.T) {
+func TestAssistantSecretEncryptionAndLegacyUpgrade(t *testing.T) {
 	ctx := context.Background()
 	db := storetest.Open(t)
 	now := time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC)
 
+	// Gospodarstwo tworzone bez sejfu: setup nie dotyka sekretów.
 	plainStore := store.New(db)
 	if err := plainStore.CreateHouseholdWithAdmin(ctx,
 		domain.Household{ID: "h1", Name: "Dom", CreatedAt: now},
@@ -49,27 +50,40 @@ func TestAssistantSecretEncryptionAndPlaintextFallback(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Legacy plaintext key saved without encryption key must still be readable when SecretKey is enabled.
-	if err := plainStore.SetAssistantSettings(ctx, "h1", "sk-or-legacy", "openai/gpt-4o"); err != nil {
+	// Jawny tekst sprzed szyfrowania (stan bazy po aktualizacji ze starej wersji).
+	if _, err := db.Exec(`UPDATE household SET openrouter_key = 'sk-or-legacy', openrouter_model = 'openai/gpt-4o' WHERE id = 'h1'`); err != nil {
 		t.Fatal(err)
 	}
 	sum := sha256.Sum256([]byte("test-secret"))
-	encStore := store.New(db).WithSecretKey(sum[:])
+	encStore := store.New(db).WithVault(testVault(t, 2)).WithSecretKey(sum[:])
 
+	// Odczyt jawnego tekstu działa i podnosi zapis do enc:v2: (DEK gospodarstwa).
 	k, m, err := encStore.AssistantSettings(ctx, "h1")
 	if err != nil || k != "sk-or-legacy" || m != "openai/gpt-4o" {
 		t.Fatalf("legacy fallback failed: k=%q m=%q err=%v", k, m, err)
-	}
-
-	// Saving with SecretKey encrypts the value at rest and decrypts on read.
-	if err := encStore.SetAssistantSettings(ctx, "h1", "sk-or-encrypted-9999", "anthropic/claude"); err != nil {
-		t.Fatal(err)
 	}
 	var rawDB string
 	if err := db.QueryRow(`SELECT openrouter_key FROM household WHERE id = 'h1'`).Scan(&rawDB); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(rawDB, "enc:v1:") || strings.Contains(rawDB, "sk-or-encrypted-9999") {
+	if !strings.HasPrefix(rawDB, "enc:v2:") || strings.Contains(rawDB, "sk-or-legacy") {
+		t.Fatalf("expected upgraded value in DB, got %q", rawDB)
+	}
+
+	// Po podniesieniu stary klucz (HOMIE_SECRET_KEY) nie jest już potrzebny do odczytu.
+	withoutLegacy := store.New(db).WithVault(testVault(t, 2))
+	if k2, _, err := withoutLegacy.AssistantSettings(ctx, "h1"); err != nil || k2 != "sk-or-legacy" {
+		t.Fatalf("read after upgrade: k=%q err=%v", k2, err)
+	}
+
+	// Zapis z sejfem szyfruje DEK-iem gospodarstwa (enc:v2:), odczyt odwija.
+	if err := encStore.SetAssistantSettings(ctx, "h1", "sk-or-encrypted-9999", "anthropic/claude"); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.QueryRow(`SELECT openrouter_key FROM household WHERE id = 'h1'`).Scan(&rawDB); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(rawDB, "enc:v2:") || strings.Contains(rawDB, "sk-or-encrypted-9999") {
 		t.Fatalf("expected encrypted value in DB, got %q", rawDB)
 	}
 	k2, m2, err := encStore.AssistantSettings(ctx, "h1")

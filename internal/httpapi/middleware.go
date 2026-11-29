@@ -28,7 +28,8 @@ func principalFrom(r *http.Request) auth.Principal {
 }
 
 // Script sources are strict. style-src allows 'unsafe-inline' because Vuetify injects its
-// theme stylesheet at runtime; replace it with a nonce in a later stage (see docs/security.md).
+// theme stylesheet at runtime; the nonce feasibility analysis and repair plan live in
+// docs/threat-model.md.
 const csp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 
 func (s *Server) securityHeaders(next http.Handler) http.Handler {

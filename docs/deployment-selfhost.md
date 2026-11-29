@@ -42,7 +42,13 @@ Otwórz adres aplikacji. Pierwsza osoba tworzy gospodarstwo i konto administrato
 
 ## Kopia zapasowa
 
-Zatrzymaj kontener i skopiuj plik `mealplan.db` (oraz `-wal` i `-shm`, jeśli istnieją) z wolumenu `/data`. Dla wolumenu nazwanego:
+Zalecana droga to `homie backup` — szyfrowane archiwum bazy i plików, odtwarzane przez `homie restore` (krok po kroku w [Szybkim starcie](quickstart.md#kopia-zapasowa-i-odtwarzanie), mechanizmy w [Bezpieczeństwie](security.md)):
+
+```sh
+docker run --rm -v homie-data:/data -v "$PWD":/backup homie backup --out /backup/homie-$(date +%F).homiebak
+```
+
+Awaryjnie (dane zaszyfrowane sejfem wymagają też klucza — `homie.key` albo `HOMIE_MASTER_KEY`) można zatrzymać kontener i skopiować plik `mealplan.db` (oraz `-wal` i `-shm`, jeśli istnieją) z wolumenu `/data`. Dla wolumenu nazwanego:
 
 ```sh
 docker stop <kontener>

@@ -16,7 +16,7 @@
 | Walidacja wejścia | `sourceUrl` tylko `http` lub `https` z hostem (odrzucone `javascript:`, `data:`); limity długości nazw, liczby składników, ilości i porcji |
 | Członkowie | usunięcie członka kasuje jego sesje w gospodarstwie i czyści go z roli kucharza; ostatniego administratora nie można zdegradować ani usunąć (`409 last_admin`, blokada administratorów w transakcji) |
 | Nagłówki | CSP, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, HSTS przy `Secure`, `Cache-Control: no-store` dla `/api/` |
-| Audyt | tabela `audit_event` (zdarzenia `setup`, `login`, `login_failed`, `invite_created`, `invite_revoked`, `invite_accepted`, `role_changed`, `member_removed`) |
+| Audyt | tabela `audit_event` (zdarzenia `setup`, `login`, `login_failed`, `invite_created`, `invite_revoked`, `invite_accepted`, `role_changed`, `member_removed`, `secret_changed`, `key_rotated`, `backup_created`, `backup_failed`) |
 
 ## Import z adresu URL (SSRF)
 
@@ -35,12 +35,38 @@ Import przepisu z linku sprawia, że serwer łączy się z adresem podanym przez
 | Wynik | szkic to dane: tekst jest zawsze escapowany przy wyświetlaniu (interpolacja Vue, bez `v-html`), a surowy HTML pobranej strony nigdy nie jest renderowany; `sourceUrl` przechodzi tę samą walidację `http`/`https` co zwykły przepis |
 | Brak zapisu | endpointy importu niczego nie zapisują; przepis powstaje dopiero z zatwierdzonego podglądu |
 
+## Sekrety i sejf
+
+Sekrety gospodarstwa (dziś klucz OpenRouter, od Etapu 2 także pliki dokumentów) są szyfrowane w spoczynku schematem koperty **KEK/DEK**:
+
+| Element | Co to jest | Gdzie leży |
+|---|---|---|
+| **KEK** (master key) | losowe 32 bajty, klucz szyfrujący klucze | poza bazą: `HOMIE_MASTER_KEY` (base64) albo `HOMIE_MASTER_KEY_FILE`, awaryjnie plik `homie.key` (0600) obok pliku bazy |
+| **DEK** | losowe 32 bajty per gospodarstwo, szyfruje dane i sekrety | w bazie wyłącznie **zawinięty** KEK-iem (tabela `household_key`, tworzony leniwie) |
+| **Sekret** | wartość `enc:v2:` (base64: nonce + AES-256-GCM) | kolumna w tabeli `household` |
+
+Zasady:
+
+- **Szyfrowanie jest zawsze włączone** (secure by default): gdy brak `HOMIE_MASTER_KEY` i `HOMIE_MASTER_KEY_FILE`, pierwsze uruchomienie generuje `homie.key` obok pliku bazy (uprawnienia 0600) i ostrzega w logu startowym. Wygenerowany plik trzymaj potem jak sekret: przenieś go poza wolumen danych (ustaw `HOMIE_MASTER_KEY_FILE`) i zapisz osobno w menedżerze haseł — **utraty klucza nie da się odwrócić**: dane pozostają zaszyfrowane na zawsze.
+- **Nonce** każdej operacji to 96 bitów z `crypto/rand`; noncey chunków kopii zapasowej łączą losowy prefiks archiwum z licznikiem chunków. Klucze i sekrety nie trafiają do logów ani komunikatów błędów.
+- **Stare formaty** są czytane przejrzyście: jawny tekst i `enc:v1:` (poprzedni, globalny klucz z `HOMIE_SECRET_KEY`) są przy pierwszym odczycie podnoszone do `enc:v2:` bez udziału użytkownika. `HOMIE_SECRET_KEY` służy **wyłącznie do odczytu starych blobów** — nowe zapisy zawsze idą przez sejf; po podniesieniu do `enc:v2:` stary klucz nie jest już potrzebny i można go usunąć. Narzędzie do czytania starych blobów nie ładuje ich ponownie jawnym tekstem (szczegóły: [Tryby i konfiguracja](modes.md)).
+- **Rotacja KEK-a**: `homie keys rotate --new-key base64 | --new-key-file plik` przepakowuje (rewrap) wszystkie DEK-i w jednej transakcji — zaszyfrowane dane się nie zmieniają, a stary KEK od razu przestaje działać. Zatrzymaj serwer na czas rotacji (proces trzyma stary KEK w pamięci) i uruchom go z nowym kluczem. **Poprzedni klucz zachowaj chwilę**: kopie zapasowe zrobione przed rotacją nadal go potrzebują.
+- **Kopie zapasowe**: klucz do archiwum jest wyprowadzany z KEK-a przez HKDF-SHA256 (etykieta `homie-backup-v1`) — inny niż KEK (separacja domen), więc można go podać przy odtwarzaniu bez ujawniania KEK-a. Format archiwum opisany przy `homie backup` niżej.
+
+## Kopie zapasowe (`homie backup` / `homie restore`)
+
+`homie backup --out plik.homiebak` tworzy szyfrowane archiwum: spójna kopia bazy SQLite (`VACUUM INTO`, działa także przy działającym serwerze) plus katalog plików (`files/` obok bazy; gdy go jeszcze nie ma — sama baza). Tar jest szyfrowany AES-256-GCM chunkami po 8 MiB. Nagłówek archiwum niesie: magic `HOMIEBAK`, wersję formatu, losowy prefiks nonce, liczbę chunków, rozmiar i SHA-256 tekstu jawnego; każdy chunk uwierzytelnia nagłówek (AAD), a odtwarzanie weryfikuje całość przed wypakowaniem — zmieniony bajt albo zły klucz przerywają `homie restore`.
+
+`homie restore plik.homiebak --out katalog` weryfikuje integralność i rozpakowuje do wskazanego katalogu; **sam nigdy nie nadpisuje katalogu danych**. Postgres nie jest (jeszcze) wspierany — `homie backup` zwraca wtedy `not supported yet`; dla Postgresa użyj `pg_dump`.
+
+Procedura krok po kroku (selfhost i Docker): [Szybki start](quickstart.md#kopia-zapasowa-i-odtwarzanie).
+
 ## Asystent produktów (OpenRouter)
 
 | Obszar | Rozwiązanie |
 |---|---|
-| Klucz | opcjonalny klucz OpenRouter gospodarstwa jest przechowywany jawnym tekstem w wierszu gospodarstwa w bazie (serwer musi go wysłać dalej, więc nie da się go zahaszować). Kopie zapasowe bazy go zawierają, więc traktuj je jak sekret |
-| Dostęp | API nigdy nie zwraca klucza, tylko `keyHint` (ostatnie 4 znaki); ustawić i usunąć go może tylko administrator |
+| Klucz | opcjonalny klucz OpenRouter gospodarstwa jest szyfrowany DEK-iem gospodarstwa (`enc:v2:`) — zobacz [Sekrety i sejf](#sekrety-i-sejf). Kopie zapasowe bazy zawierają go w tej samej postaci (archiwum jest dodatkowo szyfrowane całościowo), więc traktuj je jak sekret |
+| Dostęp | API nigdy nie zwraca klucza, tylko `keyHint` (ostatnie 4 znaki); ustawić i usunąć go może tylko administrator; zmiana zapisuje zdarzenie audytu `secret_changed` |
 | Dane wysyłane | do OpenRoutera trafiają nazwy składników z ilością i jednostką, nazwy produktów i aliasy oraz (przy szukaniu duplikatów) wartości na 100 g. Nie są wysyłane: hasła, loginy, plan, dziennik jedzenia, spiżarnia ani adresy e-mail |
 | Model | domyślnie `google/gemini-3.1-flash-lite` (`DefaultModel` w `internal/assistant/openrouter.go`); administrator zmienia go w ustawieniach |
 | Limit | endpointy modelu dzielą limit importu: 10 zapytań na minutę na użytkownika (`429 rate_limited`) |
@@ -49,8 +75,10 @@ Import przepisu z linku sprawia, że serwer łączy się z adresem podanym przez
 
 ## Znane ograniczenia
 
-- **CSP dla stylów** dopuszcza `unsafe-inline`, bo Vuetify wstrzykuje arkusz motywu w czasie działania. Skrypty mają ścisłe `script-src 'self'`. Docelowo: nonce.
+- **CSP dla stylów** dopuszcza `unsafe-inline`, bo Vuetify wstrzykuje arkusz motywu w czasie działania. Skrypty mają ścisłe `script-src 'self'`. Analiza i plan naprawy (nonce): [Model zagrożeń](threat-model.md).
 - **Limiter prób jest w pamięci procesu.** Przy jednej instancji (`selfhost`) wystarcza. W trybie `hosted` z wieloma instancjami trzeba go przenieść do bazy (Etap 5). Restart procesu zeruje liczniki.
+- **Klucz serwera to nie zero-knowledge.** Posiadacz KEK-a (i danej gospodarstwa) może odczytać sekrety; operator hostingu w przyszłym trybie `hosted` widzi KEK-a podanego przez środowisko. Ścieżka przejścia (KEK z hasła administratora) jest zaprojektowana w warstwie koperty: [Model zagrożeń](threat-model.md).
+- **Backup Postgresa** nie jest wspierany (`not supported yet`); dla Postgresa pozostaje `pg_dump`.
 - **Adres IP klienta** to `RemoteAddr`. Za reverse proxy (np. `tailscale serve`) wszystkie żądania mają ten sam klucz IP. W Dockerze z `-p 127.0.0.1:8080:8080` `RemoteAddr` to adres bramy mostu Dockera (np. 172.17.0.1), a nie 127.0.0.1. Wpisy `ip=` w dzienniku audytu nie są tam więc miarodajne. Zaufane proxy i `X-Forwarded-For` dojdą w Etapie 5.
 - **Blokada może być nadużyta w obrębie tailnetu.** Uporczywy atakujący w tailnecie może utrzymywać blokadę znanego loginu (pojedyncza blokada ma maksymalnie 15 minut, ale można ją odnawiać kolejnymi porażkami). Około 40 porażek wystarcza, by zablokować wspólny kubełek IP, przez co logowanie wszystkich jest wstrzymane. Istniejące sesje nadal działają.
 - **Argon2 jest ograniczony współbieżnie.** Haszowanie i weryfikacja haseł korzystają z semafora o rozmiarze min(max(CPU, 1), 4), więc lawina logowań nie wyczerpie pamięci. `Setup` sprawdza, czy konfiguracja już została wykonana, przed haszowaniem hasła (transakcyjna kontrola w bazie pozostaje zabezpieczeniem ostatecznym).

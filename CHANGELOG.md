@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Fundamenty bezpieczeństwa (Etap 1)
+
+- **Sejf danych (`internal/vault`)**: szyfrowanie w spoczynku jest zawsze włączone. Klucz serwera (KEK, 32 bajty) przychodzi z `HOMIE_MASTER_KEY` (base64) albo `HOMIE_MASTER_KEY_FILE`; gdy obu brak, pierwsze uruchomienie generuje plik `homie.key` (0600) obok pliku bazy z ostrzeżeniem w logu. Sekrety gospodarstwa szyfruje losowy klucz per gospodarstwo (DEK), w bazie leżący wyłącznie zawinięty KEK-iem (nowa tabela `household_key`, tworzona leniwie).
+- **Klucz OpenRouter gospodarstwa jest teraz szyfrowany (`enc:v2:`)** zamiast jawnego tekstu. Stare zapisy (jawny tekst i `enc:v1:` z `HOMIE_SECRET_KEY`) są czytane przejrzyście i podnoszone do `enc:v2:` przy pierwszym odczycie; `HOMIE_SECRET_KEY` służy odtąd wyłącznie do odczytu starych blobów i po podniesieniu można go usunąć. Zmiana klucza zapisuje zdarzenie audytu `secret_changed` (bez treści klucza).
+- **Rotacja klucza**: `homie keys rotate --new-key base64 | --new-key-file plik` przepakowuje wszystkie DEK-i w jednej transakcji (zdarzenie `key_rotated`); zaszyfrowane dane się nie zmieniają, a stary KEK przestaje działać. Zatrzymaj serwer na czas rotacji i uruchom go z nowym kluczem; stary klucz zachowaj chwilę dla starszych kopii.
+- **Kopie zapasowe**: `homie backup --out plik.homiebak` tworzy szyfrowane archiwum (AES-256-GCM chunkami po 8 MiB): spójna kopia bazy SQLite (`VACUUM INTO`, także przy działającej aplikacji) plus katalog plików. Klucz archiwum jest wyprowadzany z KEK-a przez HKDF (`homie-backup-v1`) — inny niż KEK. `homie restore plik.homiebak --out katalog` weryfikuje integralność (nagłówek: wersja, liczba chunków, SHA-256; nagłówek uwierzytelniony w każdym chunku) i rozpakowuje do wskazanego katalogu, nigdy nie nadpisując `/data` sam. Postgres nie jest (jeszcze) wspierany (`not supported yet`); dla Postgresa pozostaje `pg_dump`. Zdarzenia `backup_created`/`backup_failed` idą do audytu.
+- **Nowy dokument [Model zagrożeń](docs/threat-model.md)**: scenariusze atakujących (dump bazy, kradzież kopii, exploit aplikacji, domownik bez uprawnień, przyszły operator hostingu) z warstwami obrony, inwentarz mechanizmów i świadome ograniczenia (m.in. klucz serwera ≠ zero-knowledge — ze ścieżką przejścia przez KEK/DEK; limiter w pamięci procesu; CSP stylów).
+- Dokumentacja: [Tryby i konfiguracja](docs/modes.md) (klucze środowiskowe), [Bezpieczeństwo](docs/security.md) (sekcja „Sekrety i sejf" i „Kopie zapasowe"), [Szybki start](docs/quickstart.md) (procedura kopii i odtwarzania krok po kroku).
+
 ### Homie — nowa nazwa platformy
 
 - Mealplan zostaje **Homie**, platformą HomeOps (zarządzanie domem jak projektem). Jedzenie to teraz moduł „Jedzenie" — funkcjonalnie bez zmian.

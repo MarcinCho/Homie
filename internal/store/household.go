@@ -2,66 +2,7 @@ package store
 
 import (
 	"context"
-	"crypto/aes"
-	"crypto/cipher"
-	"crypto/rand"
-	"encoding/base64"
-	"errors"
-	"io"
-	"strings"
 )
-
-const secretPrefix = "enc:v1:"
-
-func (s *Store) encryptSecret(plain string) (string, error) {
-	if plain == "" || len(s.secretKey) != 32 {
-		return plain, nil
-	}
-	block, err := aes.NewCipher(s.secretKey)
-	if err != nil {
-		return "", err
-	}
-	gcm, err := cipher.NewGCM(block)
-	if err != nil {
-		return "", err
-	}
-	nonce := make([]byte, gcm.NonceSize())
-	if _, err := io.ReadFull(rand.Reader, nonce); err != nil {
-		return "", err
-	}
-	sealed := gcm.Seal(nonce, nonce, []byte(plain), nil)
-	return secretPrefix + base64.StdEncoding.EncodeToString(sealed), nil
-}
-
-func (s *Store) decryptSecret(stored string) (string, error) {
-	if stored == "" || !strings.HasPrefix(stored, secretPrefix) {
-		return stored, nil
-	}
-	if len(s.secretKey) != 32 {
-		return "", errors.New("store: secret key required to decrypt stored key")
-	}
-	raw, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(stored, secretPrefix))
-	if err != nil {
-		return "", err
-	}
-	block, err := aes.NewCipher(s.secretKey)
-	if err != nil {
-		return "", err
-	}
-	gcm, err := cipher.NewGCM(block)
-	if err != nil {
-		return "", err
-	}
-	if len(raw) < gcm.NonceSize() {
-		return "", errors.New("store: malformed encrypted secret")
-	}
-	nonce, ct := raw[:gcm.NonceSize()], raw[gcm.NonceSize():]
-	plain, err := gcm.Open(nil, nonce, ct, nil)
-	if err != nil {
-		return "", err
-	}
-	return string(plain), nil
-}
 
 // PortionsPerMeal is the household's default number of portions per meal (2 unless changed).
 func (s *Store) PortionsPerMeal(ctx context.Context, householdID string) (int, error) {
@@ -85,20 +26,28 @@ func (s *Store) SetPortionsPerMeal(ctx context.Context, householdID string, n in
 }
 
 // AssistantSettings returns the household's OpenRouter key and model ("" when not set).
+// Read transparently upgrades the stored value to enc:v2: (household DEK) when it still
+// sits in a legacy format (plaintext or enc:v1:).
 func (s *Store) AssistantSettings(ctx context.Context, householdID string) (key, model string, err error) {
-	if err := s.db.QueryRowContext(ctx, s.db.Rebind(`SELECT openrouter_key, openrouter_model FROM household WHERE id = ?`), householdID).Scan(&key, &model); err != nil {
+	var stored string
+	if err := s.db.QueryRowContext(ctx, s.db.Rebind(`SELECT openrouter_key, openrouter_model FROM household WHERE id = ?`), householdID).Scan(&stored, &model); err != nil {
 		return "", "", mapErr(err)
 	}
-	plain, err := s.decryptSecret(key)
+	plain, legacy, err := s.openSecret(ctx, householdID, stored)
 	if err != nil {
 		return "", "", err
+	}
+	if legacy {
+		s.upgradeSecret(ctx, householdID, stored, plain)
 	}
 	return plain, model, nil
 }
 
 // SetAssistantSettings changes the household's OpenRouter key and model; an unknown household is ErrNotFound.
+// The key is sealed with the household DEK (enc:v2:); without a vault the call fails instead of
+// falling back to plaintext.
 func (s *Store) SetAssistantSettings(ctx context.Context, householdID, key, model string) error {
-	storedKey, err := s.encryptSecret(key)
+	storedKey, err := s.sealSecret(ctx, householdID, key)
 	if err != nil {
 		return err
 	}

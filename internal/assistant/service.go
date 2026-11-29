@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"regexp"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -46,7 +47,17 @@ type Service struct {
 	repo     SettingsRepo
 	products ProductLister
 	client   Client
+	audit    Auditor
 }
+
+// Auditor records audit events; optional (nil in tests). Implemented by store.Store.
+type Auditor interface {
+	InsertAudit(ctx context.Context, e domain.AuditEvent) error
+}
+
+// SetAudit wires the audit journal (in the server: the store). Audit failures never
+// block the configuration change itself.
+func (s *Service) SetAudit(a Auditor) { s.audit = a }
 
 func NewService(repo SettingsRepo, products ProductLister, c Client) *Service {
 	return &Service{repo: repo, products: products, client: c}
@@ -98,8 +109,33 @@ func (s *Service) Configure(ctx context.Context, p auth.Principal, key *string, 
 	}
 	if key != nil {
 		cur = *key
+		if err := s.repo.SetAssistantSettings(ctx, p.HouseholdID, cur, model); err != nil {
+			return err
+		}
+		// Klucz OpenRouter to sekret gospodarstwa: zapisujemy secret_changed (bez treści klucza).
+		action := "set"
+		if cur == "" {
+			action = "removed"
+		}
+		s.auditSecretChange(ctx, p, action)
+		return nil
 	}
 	return s.repo.SetAssistantSettings(ctx, p.HouseholdID, cur, model)
+}
+
+// auditSecretChange zapisuje zdarzenie secret_changed; porażka audytu nie wycofuje zmiany.
+func (s *Service) auditSecretChange(ctx context.Context, p auth.Principal, action string) {
+	if s.audit == nil {
+		return
+	}
+	_ = s.audit.InsertAudit(ctx, domain.AuditEvent{
+		ID:          auth.NewID(),
+		HouseholdID: p.HouseholdID,
+		UserID:      p.UserID,
+		Type:        domain.AuditSecretChanged,
+		Details:     "action=" + action,
+		At:          time.Now().UTC(),
+	})
 }
 
 // settings returns the key and the model to use, or ErrNotConfigured.

@@ -18,6 +18,7 @@ Homie (dawniej Mealplan) to platforma HomeOps: zarządzanie domem jak projektem.
 ## Platforma
 
 - **Domownicy:** konta, zaproszenia (link ważny 72 godziny) i role.
+- **Szyfrowanie w spoczynku:** sekrety (klucz OpenRouter, od Etapu 2 także dokumenty) są szyfrowane kluczem per gospodarstwo (AES-256-GCM), a klucz gospodarstwa — kluczem serwera trzymanym poza bazą; `homie backup` tworzy dodatkowo zaszyfrowane archiwum bazy i plików. Klucz serwera to nie zero-knowledge — ścieżka przejścia i model zagrożeń: [Model zagrożeń](docs/threat-model.md).
 - **Sekcje:** Dziś, Jedzenie, Domownicy i Konto; kolejne moduły platformy dołączą do tej samej nawigacji.
 - **Języki:** polski i angielski, przełączane na stronie logowania i na stronie Konto.
 
@@ -42,6 +43,7 @@ Instalacja i działanie:
 - [Wdrożenie selfhost z Tailscale](docs/deployment-selfhost.md)
 - [Tryby i konfiguracja](docs/modes.md)
 - [Bezpieczeństwo](docs/security.md)
+- [Model zagrożeń](docs/threat-model.md)
 
 Funkcje:
 - [Import przepisów i umiejętność Claude](docs/import.md)

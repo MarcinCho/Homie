@@ -30,7 +30,7 @@ import (
 )
 
 func TestHealthzEndpoint(t *testing.T) {
-	st := store.New(storetest.Open(t))
+	st := store.New(storetest.Open(t)).WithVault(testVault(t))
 	clock := &fakeClock{t: time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC)}
 	svc, err := auth.NewService(st, auth.Config{SessionIdle: time.Hour, SessionMax: 24 * time.Hour, InviteTTL: 72 * time.Hour, Hasher: cheap}, clock.Now)
 	if err != nil {
@@ -81,7 +81,7 @@ func TestDecodeRejectsTrailingJSON(t *testing.T) {
 }
 
 func TestTrustedProxyClientIP(t *testing.T) {
-	st := store.New(storetest.Open(t))
+	st := store.New(storetest.Open(t)).WithVault(testVault(t))
 	clock := &fakeClock{t: time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC)}
 	svc, err := auth.NewService(st, auth.Config{SessionIdle: time.Hour, SessionMax: 24 * time.Hour, InviteTTL: 72 * time.Hour, Hasher: cheap}, clock.Now)
 	if err != nil {

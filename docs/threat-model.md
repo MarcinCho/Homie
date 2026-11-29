@@ -1,0 +1,114 @@
+# Model zagrożeń
+
+Jak myślimy o bezpieczeństwie Homie: kto mógłby zaatakować, po co, i która warstwa go zatrzymuje — razem ze świadomymi ograniczeniami. Dokument pisany dla Etapu 1 (fundamenty bezpieczeństwa), aktualizowany przy kolejnych etapach. Szczegóły mechanizmów: [Bezpieczeństwo](security.md); konfiguracja: [Tryby i konfiguracja](modes.md).
+
+## Kto atakuje i co go zatrzymuje
+
+Każdy scenariusz to kroki, które atakujący musi wykonać, i warstwa, która mu to blokuje (albo wyraźne zastrzeżenie, że nie blokuje).
+
+### 1. Ktoś z dostępem do pliku bazy (dump bazy)
+
+Scenariusz krok po kroku:
+
+1. Atakujący kradnie plik `mealplan.db` (np. z kopii na laptopie, z wolumenu Dockera, przez błąd uprawnień).
+2. Otwiera bazę i czyta tabele.
+3. Próbuje odszyfrować sekrety i pliki.
+
+Co go zatrzymuje:
+
+- **Sekret OpenRouter** leży jako `enc:v2:` — zaszyfrowany DEK-iem gospodarstwa, a DEK w bazie jest wyłącznie zawinięty KEK-iem (`household_key`). W bazie nie ma klucza, który odszyfrowuje jej własne dane.
+- **KEK** (`homie.key` albo `HOMIE_MASTER_KEY`) leży poza bazą — dump bazy sam nic nie daje. Dlatego plik klucza trzymaj na innym wolumenie/kopii niż baza: jeżeli obie rzeczy ukradnie ten sam człowiek, ta warstwa znika.
+- **Hasła** są w argon2id — odczyt hashy nie daje haseł, tylko wolne kandydatury do sprawdzania.
+- **Sesje** są w bazie zhashowane (SHA-256) — kradzież bazy nie daje gotowych ciastek.
+- **Pliki dokumentów** (od Etapu 2) będą zaszyfrowane DEK-iem, w bazie tylko metadane.
+
+Co go NIE zatrzymuje: metadane (nazwy przepisów, produktów, plan) są jawnym tekstem — liczymy z tym świadomie; pełne zaszyfrowanie każdego pola uniemożliwiłoby wyszukiwanie.
+
+### 2. Złodziej kopii zapasowej
+
+Scenariusz:
+
+1. Atakujący kradnie plik `kopia.homiebak` (z dysku, z chmury, z nośnika).
+2. Próbuje rozpakować i odczytać dane.
+
+Co go zatrzymuje:
+
+- **Archiwum jest szyfrowane AES-256-GCM** kluczem z HKDF wywiedzionym z KEK-a (`homie-backup-v1`), nie samym KEK-iem — wyciek klucza kopii nie ujawnia KEK-a (separacja domen).
+- **Klucz kopii trzymaj osobno od kopii**: kopia na dysk zewnętrzny, klucz w menedżerze haseł. Kradzież samego pliku `.homiebak` nic nie daje; kradzież pliku i klucza — daje wszystko.
+- Integralność: zmiana choć bajtu archiwum przerywa odtwarzanie (tag GCM i SHA-256 nagłówka), więc nie da się podmienić treści w kopii.
+
+### 3. Exploit aplikacji (XSS, wstrzyknięcie, błąd logiki)
+
+Scenariusz:
+
+1. Atakujący wpuszcza złośliwy skrypt albo żądanie przez formularz/import/API.
+2. Próbuje odczytać dane obcego gospodarstwa albo przejąć sesję.
+
+Co go zatrzymuje (warstwy po kolei):
+
+- **CSP**: `script-src 'self'` — skrypty obcego pochodzenia nie ładują się; `frame-ancestors 'none'`, `base-uri 'self'`, `form-action 'self'`.
+- **CSRF double-submit**: ciastko `homie_csrf` + nagłówek `X-CSRF-Token` zgodne z sesją; trasy publiczne przyjmują wyłącznie JSON.
+- **Walidacja wejścia**: limity długości, wzorce (np. model asystenta), kontrola typów; import z linku ma guard SSRF (blokada adresów prywatnych w dialerze, po DNS i przekierowaniach) — serwer nie zostanie użyty do skanowania sieci.
+- **Izolacja gospodarstw**: każde zapytanie niesie `household_id` z sesji; obcy zasób to `404`, testowane między dwoma gospodarstwami.
+- **Zapytania parametryzowane** (Rebind dla Postgresa) — bez składania SQL z danych wejściowych.
+- **Audyt**: zdarzenia logowania, zmian ról, sekretów (`secret_changed`) i operacji serwerowych (`key_rotated`, `backup_created`) — ślad dla administracji.
+
+Co ogranicza: styl `style-src` dopuszcza `'unsafe-inline'` (Vuetify wstrzykuje arkusz motywu w czasie działania) — patrz „Świadome ograniczenia".
+
+### 4. Domownik bez uprawnień
+
+Scenariusz:
+
+1. Zalogowany członek gospodarstwa z rolą `member` próbuje dostać się do funkcji administratora albo danych wrażliwych.
+2. Ewentualnie: próbuje eskalować rolę.
+
+Co go zatrzymuje:
+
+- **Role admin/member** na endpointach (zmiana ustawień, sekretów, ról: tylko admin, `403`).
+- **Blokada ostatniego administratora** w transakcji — degradacja ostatniego admina się nie powiedzie.
+- **Audyt zmian ról i usunięć** (`role_changed`, `member_removed`).
+- Od Etapu 2 (Dokumenty): **uprawnienia per dokument/kategoria** (wrażliwe = tylko administrator) i zdarzenia `document_opened` / `document_downloaded` (stałe zdefiniowane w Etapie 1, użyte przez Etap 2).
+
+### 5. Operator hostingu (przyszły tryb `hosted`)
+
+Scenariusz (tryb `hosted`, Etap 6 — dziś nie występuje):
+
+1. Operator platformy ma dostęp do serwera, bazy i procesu.
+2. Próbuje odczytać dane użytkowników w spoczynku.
+
+Co go zatrzymuje już teraz:
+
+- **Szyfrowanie w spoczynku** (KEK + DEK): baza i pliki bez klucza są nieczytelne. Operator z dostępem do zmiennych środowiskowych procesu i tak widzi KEK — dlatego projektowana jest ścieżka do zero-knowledge (niżej).
+- **Limiter i zaufane proxy** są projektowane pod wiele instancji (dziś: limiter w pamięci procesu, `HOMIE_TRUSTED_PROXIES` pod `X-Forwarded-For`).
+
+Co go NIE zatrzymuje: operator widzi pamięć procesu (sekrety używane na żądanie, np. klucz OpenRouter wysyłany do API) i KEK, jeśli sam dostarcza środowisko uruchomieniowe. Pełne zero-knowledge to odrębny tryb, nie konfiguracja.
+
+## Inwentarz mechanizmów (stan na Etap 1)
+
+| Mechanizm | Gdzie | Nota |
+|---|---|---|
+| argon2id (m=64 MiB, t=3, p=2) | hasła | limity długości przed hashowaniem, semafor współbieżności |
+| Sesje | token 256 bit, hash w bazie | wygasanie bezczynności + limit bezwzględny, purge co godzinę |
+| CSRF | double-submit (`homie_csrf` + `X-CSRF-Token`) | porównania w stałym czasie |
+| Ciastka | `HttpOnly`, `Secure`, `SameSite=Lax` | `Secure` konfigurowalne do testów lokalnych |
+| CSP i nagłówki | `middleware.go` | `script-src 'self'`, nosniff, no-referrer, DENY, HSTS |
+| Izolacja gospodarstw | wszystkie zapytania z `household_id` | testy międzydomowe, obcy zasób `404` |
+| Guard SSRF | import z linku | kontrola w dialerze (po DNS, przekierowania), lista zakresów |
+| Limiter | logowanie i import/model | w pamięci procesu; `429 rate_limited` |
+| Zaufane proxy | `HOMIE_TRUSTED_PROXIES` | parsowane do prefiksów; dojdzie pełne `X-Forwarded-For` (Etap 5) |
+| Zaproszenia | jednorazowe, 72 h | token hashowany, zużycie atomowe |
+| Blokada ostatniego admina | transakcja | `409 last_admin` |
+| **Sejf (enc:v2/KEK/DEK)** | `internal/vault`, tabela `household_key` | AES-256-GCM; KEK poza bazą; rotacja rewrapem |
+| **Kopie zapasowe** | `homie backup` / `homie restore` | szyfrowane archiwum baza+pliki, klucz z HKDF |
+| Audyt | tabela `audit_event` | zdarzenia konta + `secret_changed`, `key_rotated`, `backup_created`, `backup_failed`; stałe `document_opened`, `document_downloaded` |
+
+## Świadome ograniczenia
+
+- **Klucz serwera to nie zero-knowledge.** Serwer musi odszyfrowywać dane (wysyła klucz OpenRouter dalej, będzie odszyfrowywał dokumenty), więc posiadacz KEK-a czyta sekrety. Ścieżka przejścia jest zaprojektowana: KEK może pochodzić z hasła administratora zamiast ze zmiennej środowiskowej — dzięki rozdzieleniu KEK/DEK to zmiana jednego punktu (skąd przychodzi KEK), nie przeprojektowanie. Pełne zero-knowledge (serwer nigdy nie widzi treści) pozostaje przyszłym trybem, nie celem Etapu 1.
+- **Wygenerowany awaryjnie `homie.key` leży obok bazy** (secure by default, ale ten sam wolumen). Wzmocnienie: `HOMIE_MASTER_KEY`/`HOMIE_MASTER_KEY_FILE` z kluczem trzymanym poza wolumenem danych i osobno w kopii. Pierwszy start ostrzega o tym w logu; szczegóły: [Bezpieczeństwo](security.md#sekrety-i-sejf).
+- **CSP dla stylów dopuszcza `'unsafe-inline'`** — Vuetify 3 wstrzykuje arkusz motywu w czasie działania (`style` tworzony przez JS). Wsparcie nonce istnieje (`cspNonce` w konfiguracji Vuetify), ale wymaga, żeby serwer wstrzykiwał losowy nonce do `index.html` przy każdym żądaniu i rezygnował z `ETag`/kompresji cache dla tego pliku, a frontend czytał nonce z `<meta>` przed `createVuetify`. Plan naprawy: (1) serwer generuje nonce per żądanie i dodaje do CSP `style-src 'self' 'nonce-…'`, (2) `index.html` bez ETag (mały plik, koszt akceptowalny), (3) Vuetify `cspNonce` z meta-tagu, (4) test nagłówków. Przełożone po Etapie 2, gdy osiada tam reszta listwy uploadu.
+- **Limiter jest w pamięci procesu.** Wystarcza dla selfhost (jedna instancja); restart zeruje liczniki. Tryb `hosted` przeniesie go do bazy.
+- **Adres IP klienta to `RemoteAddr`** — za reverse proxy wszystkie wpisy mają ten sam klucz IP; pełna obsługa `X-Forwarded-For` od zaufanych proxy wchodzi z Etapem 5 (parsowanie `HOMIE_TRUSTED_PROXIES` jest już gotowe).
+- **Backup Postgresa nie jest wspierany** (`homie backup` zwraca `not supported yet`) — świadome ograniczenie selfhost: SQLite kopiuje się `VACUUM INTO` w jednej binarce, dla Postgresa pozostaje `pg_dump` (świat czeka na świadomą decyzję o wsparciu).
+- **Rotacja KEK-a wymaga zatrzymania serwera** (`homie keys rotate` działa na tej samej bazie; działający proces trzyma stary KEK w pamięci i po rotacji nie odszyfruje DEK-ów). Procedura: zatrzymaj → rotacja → start z nowym kluczem.
+- **Sekrety w pamięci procesu** (klucz OpenRouter) są używane w postaci jawnej przy wywołaniach API — to koszt architektury „klucz serwera"; dotyczy też przyszłego trybu hosted do czasu zero-knowledge.
