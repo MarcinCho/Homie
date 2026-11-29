@@ -256,3 +256,26 @@ export interface MergeResult {
   repointed: ProductUsage
   skippedAliases: string[]
 }
+
+export type DocumentCategory = 'identity' | 'property' | 'vehicle' | 'insurance' | 'warranty' | 'health' | 'contract' | 'other'
+
+export interface Document {
+  id: string
+  title: string
+  category: DocumentCategory
+  issuer: string
+  number: string
+  issuedOn: string | null
+  validFrom: string | null
+  validUntil: string | null
+  notes: string
+  tags: string[]
+  sensitive: boolean
+  originalFilename: string
+  contentType: string
+  size: number
+  sha256: string
+  createdBy: string | null
+  createdAt: string
+  updatedAt: string
+}

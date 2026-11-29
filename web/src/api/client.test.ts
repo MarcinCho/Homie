@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { api, ApiError, setCsrfToken, setOnUnauthenticated } from './client'
+import { api, downloadFile, ApiError, setCsrfToken, setOnUnauthenticated, upload } from './client'
 
 function reply(status: number, body?: unknown, headers: Record<string, string> = {}) {
   return Promise.resolve(new Response(body === undefined ? null : JSON.stringify(body), { status, headers }))
@@ -68,5 +68,46 @@ describe('api client', () => {
     expect(onUnauth).not.toHaveBeenCalled()
     await expect(api('GET', '/recipes')).rejects.toBeInstanceOf(ApiError)
     expect(onUnauth).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('api client (multipart and files)', () => {
+  it('uploads multipart with CSRF but without a JSON content type', async () => {
+    const fetchMock = vi.fn(() => reply(201, { id: 'd1' }))
+    vi.stubGlobal('fetch', fetchMock)
+    setCsrfToken('tok')
+    const form = new FormData()
+    form.append('title', 'Polisa')
+    await upload('/documents', form)
+    const [, post] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    expect(post.method).toBe('POST')
+    // No Content-Type here: the browser adds the multipart boundary itself.
+    expect(post.headers).toEqual({ 'X-CSRF-Token': 'tok' })
+    expect(post.body).toBe(form)
+  })
+
+  it('reads the UTF-8 filename from Content-Disposition', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('pdf', {
+      status: 200,
+      headers: { 'Content-Disposition': "attachment; filename*=UTF-8''zg%C5%82oszenie.pdf" },
+    }))))
+    const d = await downloadFile('/documents/d1/file')
+    expect(d.filename).toBe('zgłoszenie.pdf')
+    expect(d.blob).toBeInstanceOf(Blob)
+  })
+
+  it('falls back to the plain filename and to the path', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('x', {
+      status: 200,
+      headers: { 'Content-Disposition': 'attachment; filename="p.pdf"' },
+    }))))
+    expect((await downloadFile('/documents/d1/file')).filename).toBe('p.pdf')
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('x', { status: 200 }))))
+    expect((await downloadFile('/documents/d1/file')).filename).toBe('file')
+  })
+
+  it('reports API errors from a failed download', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => reply(415, { code: 'unsupported_type', message: 'no' })))
+    await expect(downloadFile('/documents/d1/file')).rejects.toMatchObject({ status: 415, code: 'unsupported_type' })
   })
 })

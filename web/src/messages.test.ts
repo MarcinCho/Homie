@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from './api/client'
-import { errorText, movedText, productErrorText } from './messages'
+import { documentErrorText, errorText, movedText, productErrorText } from './messages'
 
 describe('errorText', () => {
   it.each([
@@ -52,8 +52,19 @@ describe('productErrorText', () => {
   })
 })
 
-describe('movedText', () => {
-  it('uses Polish plural forms', () => {
+describe('documentErrorText', () => {
+  it('uses vault wording for uploads and access', () => {
+    expect(documentErrorText(new ApiError(413, 'too_large', 'x'))).toContain('25 MB')
+    expect(documentErrorText(new ApiError(415, 'unsupported_type', 'x'))).toContain('PDF')
+    expect(documentErrorText(new ApiError(403, 'forbidden', 'x'))).toContain('administrator')
+    expect(documentErrorText(new ApiError(404, 'not_found', 'x'))).toContain('dokument')
+  })
+  it('falls back to the generic texts', () => {
+    expect(documentErrorText(new ApiError(422, 'invalid_input', 'x'))).toBe(errorText(new ApiError(422, 'invalid_input', 'x')))
+  })
+})
+
+describe('movedText', () => {  it('uses Polish plural forms', () => {
     expect(movedText(1)).toBe('Przeniesiono 1 pozycję')
     expect(movedText(2)).toBe('Przeniesiono 2 pozycje')
     expect(movedText(5)).toBe('Przeniesiono 5 pozycji')

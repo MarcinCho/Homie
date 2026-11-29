@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { api, ApiError, setCsrfToken } from '../api/client'
 import { useAssistant } from './assistant'
+import { useDocuments } from './documents'
 import { useImport } from './import'
 import { useMealPrepStore } from './mealprep'
 import { useMembers } from './members'
@@ -41,6 +42,7 @@ export const useSession = defineStore('session', {
       useMealPrepStore().$reset()
       useMembers().$reset()
       useAssistant().$reset()
+      useDocuments().$reset()
       useImport().$reset()
     },
     async bootstrap() {

@@ -8,6 +8,10 @@ describe('router', () => {
     ['/recipes/new', 'recipe-new'],
     ['/recipes/check', 'recipe-check'],
     ['/recipes/import', 'recipe-import'],
+    ['/documents', 'documents'],
+    ['/documents/new', 'document-new'],
+    ['/documents/d1', 'document'],
+    ['/documents/d1/edit', 'document-edit'],
   ])('resolves %s to %s', (path, name) => {
     expect(router.resolve(path).name).toBe(name)
   })

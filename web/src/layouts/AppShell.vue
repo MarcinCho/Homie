@@ -23,8 +23,8 @@ watch(() => route.fullPath, () => {
   foodMenuOpen.value = false
 })
 
-// Moduł „Jedzenie": wszystkie istniejące ekrany jedzeniowe. Nowe moduły platformy (Dokumenty,
-// Zadania, Płatności, Kalendarz) dojdą jako kolejne sekcje, gdy powstaną — bez martwych linków.
+// Moduł „Jedzenie": wszystkie istniejące ekrany jedzeniowe. Nowe moduły platformy (Zadania,
+// Płatności, Kalendarz) dojdą jako kolejne sekcje, gdy powstaną — bez martwych linków.
 const foodItems = [
   { title: t.navRecipes, icon: 'mdi-book-open-variant-outline', to: { name: 'recipes' } },
   { title: t.navPlan, icon: 'mdi-calendar-week-outline', to: { name: 'plan' } },
@@ -41,7 +41,14 @@ const inFood = computed(() => {
   return name.startsWith('recipe') || name.startsWith('product') || ['plan', 'shopping', 'pantry', 'prep'].includes(name)
 })
 
+// Moduł „Dokumenty": lista i widoki szczegółów podświetlają tę samą sekcję.
+const inDocuments = computed(() => {
+  const name = route.name as string | undefined
+  return name !== undefined && name.startsWith('document')
+})
+
 const home = { title: t.navToday, icon: 'mdi-home-variant-outline', active: 'mdi-home-variant', to: { name: 'home' } }
+const documents = { title: t.navDocuments, icon: 'mdi-folder-multiple-outline', active: 'mdi-folder-multiple', to: { name: 'documents' } }
 const members = { title: t.navMembers, icon: 'mdi-account-group-outline', active: 'mdi-account-group', to: { name: 'members' } }
 const account = { title: t.account, icon: 'mdi-account-circle-outline', active: 'mdi-account-circle', to: { name: 'account' } }
 
@@ -107,6 +114,15 @@ async function logout() {
             <v-list-item v-for="i in foodItems" :key="i.title" :prepend-icon="i.icon" :title="i.title" :to="i.to" />
           </v-list>
         </v-menu>
+        <router-link v-slot="{ href, navigate }" :to="documents.to" custom>
+          <a
+            :href="href"
+            class="nav-link"
+            :class="{ on: inDocuments }"
+            :aria-current="route.name === 'documents' ? 'page' : undefined"
+            @click="navigate"
+          >{{ documents.title }}</a>
+        </router-link>
         <router-link v-slot="{ href, navigate, isActive }" :to="members.to" custom>
           <a
             :href="href"
@@ -198,6 +214,18 @@ async function logout() {
         <v-list-item v-for="i in foodItems" :key="i.title" :prepend-icon="i.icon" :title="i.title" :to="i.to" />
       </v-list>
     </v-menu>
+    <router-link v-slot="{ href, navigate }" :to="documents.to" custom>
+      <a
+        :href="href"
+        class="nav-item"
+        :class="{ on: inDocuments }"
+        :aria-current="route.name === 'documents' ? 'page' : undefined"
+        @click="navigate"
+      >
+        <v-icon :icon="inDocuments ? documents.active : documents.icon" />
+        {{ documents.title }}
+      </a>
+    </router-link>
     <router-link v-slot="{ href, navigate, isActive }" :to="members.to" custom>
       <a
         :href="href"

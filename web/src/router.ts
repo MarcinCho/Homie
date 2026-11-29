@@ -24,6 +24,9 @@ const RecipeCheckView = () => import('./views/RecipeCheckView.vue')
 const RecipesView = () => import('./views/RecipesView.vue')
 const SetupView = () => import('./views/SetupView.vue')
 const ShoppingView = () => import('./views/ShoppingView.vue')
+const DocumentsView = () => import('./views/DocumentsView.vue')
+const DocumentView = () => import('./views/DocumentView.vue')
+const DocumentEditView = () => import('./views/DocumentEditView.vue')
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -44,6 +47,10 @@ export const router = createRouter({
         { path: 'recipes/new', name: 'recipe-new', component: RecipeEditView },
         { path: 'recipes/:id', name: 'recipe', component: RecipeView },
         { path: 'recipes/:id/edit', name: 'recipe-edit', component: RecipeEditView },
+        { path: 'documents', name: 'documents', component: DocumentsView },
+        { path: 'documents/new', name: 'document-new', component: DocumentEditView },
+        { path: 'documents/:id', name: 'document', component: DocumentView },
+        { path: 'documents/:id/edit', name: 'document-edit', component: DocumentEditView },
         { path: 'shopping', name: 'shopping', component: ShoppingView },
         { path: 'pantry', name: 'pantry', component: PantryView },
         { path: 'account', name: 'account', component: AccountView },

@@ -14,8 +14,8 @@ const Stub = defineComponent({ render: () => null })
 // Vuetify layout components need a v-app around them.
 const Shell = defineComponent({ render: () => h(VApp, () => h(AppShell)) })
 
-// Four top-level sections; „Jedzenie" is a button that opens the menu with the food modules.
-const SECTIONS = [t.navToday, t.navFood, t.navMembers, t.account]
+// Five top-level sections; „Jedzenie" is a button that opens the menu with the food modules.
+const SECTIONS = [t.navToday, t.navFood, t.navDocuments, t.navMembers, t.account]
 const FOOD = [t.navRecipes, t.navPlan, t.navShopping, t.navPantry, t.navPrep, t.navProducts]
 
 afterEach(() => {
@@ -27,8 +27,17 @@ async function mountShell(path: string, width: number, householdName = 'Dom') {
   const pinia = createPinia()
   setActivePinia(pinia)
   useSession().$patch({ me: { user: { id: 'u1', login: 'x', displayName: 'Ola' }, household: { id: 'h1', name: householdName }, role: 'admin' } as never, loaded: true })
-  const names = ['home', 'plan', 'prep', 'recipes', 'shopping', 'pantry', 'account', 'products', 'members', 'household']
-  const router = createRouter({ history: createMemoryHistory(), routes: names.map((name) => ({ path: name === 'home' ? '/' : `/${name}`, name, component: Stub })) })
+  const names = ['home', 'plan', 'prep', 'recipes', 'shopping', 'pantry', 'account', 'products', 'members', 'household', 'documents']
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      ...names.map((name) => ({ path: name === 'home' ? '/' : `/${name}`, name, component: Stub })),
+      // The documents module has detail pages under the same section prefix.
+      { path: '/documents/new', name: 'document-new', component: Stub },
+      { path: '/documents/:id', name: 'document', component: Stub },
+      { path: '/documents/:id/edit', name: 'document-edit', component: Stub },
+    ],
+  })
   await router.push(path)
   await router.isReady()
   setViewportWidth(width)
@@ -52,7 +61,7 @@ async function openAccountMenu() {
 }
 
 describe('AppShell', () => {
-  it('shows the four sections in the top bar on desktop', async () => {
+  it('shows four sections in the top bar on desktop', async () => {
     await mountShell('/', 1440)
     expect(navs()).toHaveLength(1)
     expect(entries(navs()[0])).toEqual(SECTIONS)
@@ -72,11 +81,25 @@ describe('AppShell', () => {
     expect(document.querySelector('.v-overlay--active .v-list')).toBeNull()
   })
 
-  it('shows four tabs at the bottom on a phone', async () => {
+  it('shows five tabs at the bottom on a phone', async () => {
     await mountShell('/', 390)
     expect(navs()).toHaveLength(1)
     expect(navs()[0].closest('.v-bottom-navigation')).not.toBeNull()
     expect(entries(navs()[0])).toEqual(SECTIONS)
+  })
+
+  it('marks the Dokumenty section active on its pages', async () => {
+    await mountShell('/documents', 1440)
+    const active = document.querySelectorAll('a[aria-current="page"]')
+    expect(active).toHaveLength(1)
+    expect(active[0].textContent?.trim()).toBe(t.navDocuments)
+    // Two mounts in one test: drop the first shell so the queries see only the fresh one.
+    document.body.innerHTML = ''
+    await mountShell('/documents/new', 1440)
+    // The detail views highlight the section without claiming to be the page itself.
+    expect(document.querySelectorAll('a[aria-current="page"]')).toHaveLength(0)
+    const link = [...document.querySelectorAll<HTMLElement>('a.nav-link')].find((a) => a.textContent?.trim() === t.navDocuments)!
+    expect(link.classList.contains('on')).toBe(true)
   })
 
   it.each([1440, 390])('marks Dziś active only for an exact match at %i px', async (width) => {
