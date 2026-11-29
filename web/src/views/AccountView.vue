@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { errorText, t } from '../messages'
 import LanguageSwitch from '../components/LanguageSwitch.vue'
+import ReminderSettings from '../components/ReminderSettings.vue'
 import { useNutrition } from '../stores/nutrition'
 import type { Macros } from '../api/types'
 
@@ -70,4 +71,6 @@ onMounted(async () => {
       <v-btn color="primary" :loading="busy" @click="save">{{ t.save }}</v-btn>
     </div>
   </v-card>
+
+  <ReminderSettings class="mt-2" />
 </template>

@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { api } from '../api/client'
 import AssistantSettings from '../components/AssistantSettings.vue'
+import IcalSettings from '../components/IcalSettings.vue'
 import { useMealPrepStore } from '../stores/mealprep'
 import { useSession } from '../stores/session'
 import { errorText, t } from '../messages'
@@ -110,4 +111,6 @@ onMounted(load)
   </section>
 
   <AssistantSettings />
+
+  <IcalSettings />
 </template>

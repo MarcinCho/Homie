@@ -32,3 +32,9 @@ setOnUnauthenticated(() => {
 })
 
 app.mount('#app')
+
+// Push notifications (calendar reminders): registered quietly — unsupported browsers (and jsdom,
+// which has no navigator.serviceWorker) just skip it, so nothing here can break the app.
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(() => {})
+}

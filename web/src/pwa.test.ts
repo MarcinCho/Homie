@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import html from '../index.html?raw'
 import manifestText from '../public/manifest.webmanifest?raw'
+import sw from '../public/sw.js?raw'
+import main from './main.ts?raw'
 import { PALETTES } from './theme'
 
 const manifest = JSON.parse(manifestText)
@@ -37,5 +39,21 @@ describe('installable app (PWA)', () => {
     for (const icon of manifest.icons as { src: string }[]) expect(served.has(icon.src), icon.src).toBe(true)
     expect(manifest.icons.some((i: { purpose: string }) => i.purpose === 'maskable')).toBe(true)
     expect(served.has('/apple-touch-icon.png')).toBe(true)
+  })
+
+  it('ships a service worker that shows push notifications and opens the app on click', () => {
+    expect(served.has('/sw.js')).toBe(true)
+    // Push payloads arrive as JSON (title + body) and use the existing icon.
+    expect(sw).toContain("addEventListener('push'")
+    expect(sw).toContain('showNotification')
+    expect(sw).toContain("'/icon-192.png'")
+    // A click brings the app up: focus an open window or open the root.
+    expect(sw).toContain("addEventListener('notificationclick'")
+    expect(sw).toContain("openWindow('/')")
+  })
+
+  it('registers the worker only where service workers exist, so tests and old browsers stay quiet', () => {
+    expect(main).toContain("'serviceWorker' in navigator")
+    expect(main).toContain("register('/sw.js')")
   })
 })

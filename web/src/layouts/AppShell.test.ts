@@ -14,8 +14,9 @@ const Stub = defineComponent({ render: () => null })
 // Vuetify layout components need a v-app around them.
 const Shell = defineComponent({ render: () => h(VApp, () => h(AppShell)) })
 
-// Desktop shows all 7 sections; phone bottom bar keeps the 5 daily sections and moves Domownicy + Konto to the avatar menu.
-const DESKTOP_SECTIONS = [t.navToday, t.navFood, t.navDocuments, t.navTasks, t.navPayments, t.navMembers, t.account]
+// Desktop shows all 8 sections; the phone bottom bar keeps the 5 daily sections and the avatar
+// menu gets Kalendarz (a browse surface, not a daily action) plus Domownicy and Konto.
+const DESKTOP_SECTIONS = [t.navToday, t.navFood, t.navDocuments, t.navTasks, t.navPayments, t.navCalendar, t.navMembers, t.account]
 const PHONE_SECTIONS = [t.navToday, t.navFood, t.navDocuments, t.navTasks, t.navPayments]
 const FOOD = [t.navRecipes, t.navPlan, t.navShopping, t.navPantry, t.navPrep, t.navProducts]
 
@@ -28,7 +29,7 @@ async function mountShell(path: string, width: number, householdName = 'Dom') {
   const pinia = createPinia()
   setActivePinia(pinia)
   useSession().$patch({ me: { user: { id: 'u1', login: 'x', displayName: 'Ola' }, household: { id: 'h1', name: householdName }, role: 'admin' } as never, loaded: true })
-  const names = ['home', 'plan', 'prep', 'recipes', 'shopping', 'pantry', 'account', 'products', 'members', 'household', 'documents', 'tasks', 'payments']
+  const names = ['home', 'plan', 'prep', 'recipes', 'shopping', 'pantry', 'account', 'products', 'members', 'household', 'documents', 'tasks', 'payments', 'calendar']
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -82,13 +83,14 @@ describe('AppShell', () => {
     expect(document.querySelector('.v-overlay--active .v-list')).toBeNull()
   })
 
-  it('shows five daily tabs at the bottom on a phone and moves Domownicy and Konto to the avatar menu', async () => {
+  it('shows five daily tabs at the bottom on a phone and moves Kalendarz, Domownicy and Konto to the avatar menu', async () => {
     await mountShell('/', 390)
     expect(navs()).toHaveLength(1)
     expect(navs()[0].closest('.v-bottom-navigation')).not.toBeNull()
     expect(entries(navs()[0])).toEqual(PHONE_SECTIONS)
     await openAccountMenu()
     const menuText = document.querySelector('.v-overlay--active .v-list')?.textContent ?? ''
+    expect(menuText).toContain(t.navCalendar)
     expect(menuText).toContain(t.navMembers)
     expect(menuText).toContain(t.account)
   })
@@ -135,6 +137,19 @@ describe('AppShell', () => {
     const active = document.querySelectorAll('a[aria-current="page"]')
     expect(active).toHaveLength(1)
     expect(active[0].textContent?.trim()).toBe(t.navMembers)
+  })
+
+  it('marks Kalendarz active on its page, in the bar and in the phone avatar menu', async () => {
+    await mountShell('/calendar', 1440)
+    const active = document.querySelectorAll('a[aria-current="page"]')
+    expect(active).toHaveLength(1)
+    expect(active[0].textContent?.trim()).toBe(t.navCalendar)
+    document.body.innerHTML = ''
+    // On a phone the calendar lives in the avatar menu; Vuetify sets aria-current on the item.
+    await mountShell('/calendar', 390)
+    await openAccountMenu()
+    const item = [...document.querySelectorAll('.v-overlay--active .v-list-item')].find((i) => i.textContent?.includes(t.navCalendar))
+    expect(item?.getAttribute('aria-current')).toBe('page')
   })
 
   it('shows the household name in the bar on wide screens', async () => {

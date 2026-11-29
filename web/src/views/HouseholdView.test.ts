@@ -14,6 +14,7 @@ function routes(extra: Routes = {}): Routes {
     'GET /household/settings': () => ({ name: 'Dom', portionsPerMeal: 3 }),
     'PUT /household/settings': (b) => ({ name: 'Dom', portionsPerMeal: 3, ...(b as object) }),
     'GET /household/assistant': () => ({ configured: false, keyHint: '', model: '', defaultModel: 'vendor/m' }),
+    'GET /household/calendar-token': () => ({ active: false }),
     'GET /auth/me': () => ({ user: { id: 'u1', login: 'x', displayName: 'X' }, household: { id: 'h1', name: 'Dom nad jeziorem' }, role: 'admin', csrfToken: 'c' }),
     ...extra,
   }

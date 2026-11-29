@@ -39,6 +39,13 @@
 
 - Strona główna agreguje całe gospodarstwo: pod posiłkami dnia (bez zmian) karty **Zadania** (otwarte z terminem do 7 dni, zaległe wyróżnione, chip „Dziś"), **Do zapłacenia** (pending z terminem do 7 dni, suma wydatków, zaległe wyróżnione), **Ważności dokumentów** (okno 30 dni, badge „wrażliwy" dla admina) i **Bilans miesiąca** (wpływy, wydatki, bilans z kolorem znaku). Cztery pobrania lecą równolegle; każdy blok ma własne ładowanie, błąd z przyciskiem ponowienia i stan pusty — awaria jednego nie psuje reszty. Wiersze prowadzą do list modułów.
 
+### Kalendarz, panel iCal, przypomnienia — frontend (Etap 5c)
+
+- Nowy widok `/calendar`: siatka miesiąca z chipami per rodzaj (posiłki, zadania, płatności, ważności dokumentów), nawigacja między miesiącami i panel rozwinięcia dnia. Na telefonie Kalendarz w menu awatara (powierzchnia przeglądowa, nie codzienna akcja), na desktopie sekcja w pasku.
+- Panel **„Kalendarz zewnętrzny (iCal)"** w Ustawieniach gospodarstwa (tylko admin): stan linku, „Wygeneruj link" z jednorazowym URL do skopiowania, „Cofnij dostęp" z potwierdzeniem.
+- **„Przypomnienia"** na Koncie: przełącznik i godzina przeglądu dnia (0–23) oraz subskrypcja powiadomień push na urządzeniu (Web Push, klucz VAPID z serwera; stany: odmowa, brak wsparcia, brak VAPID; na iPhonie wymagane „Dodaj do ekranu początkowego").
+- Service worker `sw.js`: powiadomienia push (obronny parser payloadu) i klik → powrót do aplikacji; celowo nic nie cachuje — aplikacja czyta świeże dane.
+
 ### Fundamenty bezpieczeństwa (Etap 1)
 
 - **Sejf danych (`internal/vault`)**: szyfrowanie w spoczynku jest zawsze włączone. Klucz serwera (KEK, 32 bajty) przychodzi z `HOMIE_MASTER_KEY` (base64) albo `HOMIE_MASTER_KEY_FILE`; gdy obu brak, pierwsze uruchomienie generuje plik `homie.key` (0600) obok pliku bazy z ostrzeżeniem w logu. Sekrety gospodarstwa szyfruje losowy klucz per gospodarstwo (DEK), w bazie leżący wyłącznie zawinięty KEK-iem (nowa tabela `household_key`, tworzona leniwie).
