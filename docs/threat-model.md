@@ -20,8 +20,7 @@ Co go zatrzymuje:
 - **KEK** (`homie.key` albo `HOMIE_MASTER_KEY`) leży poza bazą — dump bazy sam nic nie daje. Dlatego plik klucza trzymaj na innym wolumenie/kopii niż baza: jeżeli obie rzeczy ukradnie ten sam człowiek, ta warstwa znika.
 - **Hasła** są w argon2id — odczyt hashy nie daje haseł, tylko wolne kandydatury do sprawdzania.
 - **Sesje** są w bazie zhashowane (SHA-256) — kradzież bazy nie daje gotowych ciastek.
-- **Pliki dokumentów** (od Etapu 2) będą zaszyfrowane DEK-iem, w bazie tylko metadane.
-
+- **Pliki dokumentów** (Etap 2, zrealizowane) są zaszyfrowane DEK-iem gospodarstwa (AES-256-GCM) i leżą pod katalogiem plików (`files/documents/`, uprawnienia 0600); w bazie tylko metadane, a oryginalna nazwa pliku nigdy nie ląduje na dysku.
 Co go NIE zatrzymuje: metadane (nazwy przepisów, produktów, plan) są jawnym tekstem — liczymy z tym świadomie; pełne zaszyfrowanie każdego pola uniemożliwiłoby wyszukiwanie.
 
 ### 2. Złodziej kopii zapasowej
@@ -67,7 +66,7 @@ Co go zatrzymuje:
 - **Role admin/member** na endpointach (zmiana ustawień, sekretów, ról: tylko admin, `403`).
 - **Blokada ostatniego administratora** w transakcji — degradacja ostatniego admina się nie powiedzie.
 - **Audyt zmian ról i usunięć** (`role_changed`, `member_removed`).
-- Od Etapu 2 (Dokumenty): **uprawnienia per dokument/kategoria** (wrażliwe = tylko administrator) i zdarzenia `document_opened` / `document_downloaded` (stałe zdefiniowane w Etapie 1, użyte przez Etap 2).
+- **Dokumenty (Sejf, Etap 2)**: dokument oznaczony `sensitive` widzi i może go usunąć wyłącznie administrator — dla członka zachowuje się jak nieistniejący (`404`, nie `403`, żeby nie potwierdzać jego istnienia; tak samo na liście i przy pobieraniu pliku). Oznaczenie dokumentu jako wrażliwego (`sensitive`) jest zmianą zarezerwowaną dla administratora: członek dostaje `403`. Zdarzenia `document_opened` i `document_downloaded` zapisują, kto i kiedy otworzył szczegóły albo pobrał plik — ślad dostępu do wrażliwych danych jest w dzienniku audytu, także dla dostępów administratora.
 
 ### 5. Operator hostingu (przyszły tryb `hosted`)
 
@@ -99,8 +98,9 @@ Co go NIE zatrzymuje: operator widzi pamięć procesu (sekrety używane na żąd
 | Zaproszenia | jednorazowe, 72 h | token hashowany, zużycie atomowe |
 | Blokada ostatniego admina | transakcja | `409 last_admin` |
 | **Sejf (enc:v2/KEK/DEK)** | `internal/vault`, tabela `household_key` | AES-256-GCM; KEK poza bazą; rotacja rewrapem |
+| **Pliki dokumentów (Etap 2)** | `internal/documents`, `FilesDir/documents/` | szyfrogram DEK-iem gospodarstwa (0600), MIME sniff po treści, EXIF/GPS strip dla obrazów, pobieranie jako załącznik, metadane PDF zostają (niżej) |
 | **Kopie zapasowe** | `homie backup` / `homie restore` | szyfrowane archiwum baza+pliki, klucz z HKDF |
-| Audyt | tabela `audit_event` | zdarzenia konta + `secret_changed`, `key_rotated`, `backup_created`, `backup_failed`; stałe `document_opened`, `document_downloaded` |
+| Audyt | tabela `audit_event` | zdarzenia konta + `secret_changed`, `key_rotated`, `backup_created`, `backup_failed`, `document_opened`, `document_downloaded` (Etapy 1–2) |
 
 ## Świadome ograniczenia
 
@@ -112,3 +112,5 @@ Co go NIE zatrzymuje: operator widzi pamięć procesu (sekrety używane na żąd
 - **Backup Postgresa nie jest wspierany** (`homie backup` zwraca `not supported yet`) — świadome ograniczenie selfhost: SQLite kopiuje się `VACUUM INTO` w jednej binarce, dla Postgresa pozostaje `pg_dump` (świat czeka na świadomą decyzję o wsparciu).
 - **Rotacja KEK-a wymaga zatrzymania serwera** (`homie keys rotate` działa na tej samej bazie; działający proces trzyma stary KEK w pamięci i po rotacji nie odszyfruje DEK-ów). Procedura: zatrzymaj → rotacja → start z nowym kluczem.
 - **Sekrety w pamięci procesu** (klucz OpenRouter) są używane w postaci jawnej przy wywołaniach API — to koszt architektury „klucz serwera"; dotyczy też przyszłego trybu hosted do czasu zero-knowledge.
+- **Metadane PDF nie są usuwane** (Etap 2). Obrazy (JPEG/PNG) są dekodowane i zapisywane od nowa, więc EXIF/GPS znikają, ale PDF zapisujemy bez zmian — pola dokumentu (autor, oprogramowanie, ewentualne znaczniki) zostają. Pełne czyszczenie wymagałoby przepakowania PDF poza standardową biblioteką; punkty łagodzące: pobieranie zawsze jako załącznik (plik nie otwiera się w przeglądarce w kontekście aplikacji) i audyt dostępu. Szczegóły: [Bezpieczeństwo](security.md#dokumenty-sejf).
+- **Treść plików dokumentów pojawia się w pamięci procesu** przy wgraniu i pobraniu (serwer musi ją szyfrować i odszyfrowywać) — to ten sam koszt architektury „klucz serwera" co dla sekretów; pełne zero-knowledge pozostaje przyszłym trybem.

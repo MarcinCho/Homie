@@ -172,6 +172,27 @@ func (s *Store) unwrapDEK(wrapped string) ([]byte, error) {
 	return dek, nil
 }
 
+// SealHousehold szyfruje dane gospodarstwa (dziś treść plików dokumentów) jego DEK-iem.
+// To jedyne eksportowane okno na DEK: klucz nie opuszcza store, wołający dostaje gotowy
+// szyfrogram (nonce || szyfrogram AES-256-GCM) i sam odpowiada za jego przechowanie.
+func (s *Store) SealHousehold(ctx context.Context, householdID string, data []byte) ([]byte, error) {
+	dek, err := s.householdDEK(ctx, householdID)
+	if err != nil {
+		return nil, err
+	}
+	return vault.Seal(dek, data)
+}
+
+// OpenHousehold odszyfrowuje dane zaszyfrowane SealHousehold. Zmiana choć jednego bajtu
+// szyfrogramu albo obcy DEK (inne gospodarstwo) daje błąd — tag GCM weryfikuje całość.
+func (s *Store) OpenHousehold(ctx context.Context, householdID string, sealed []byte) ([]byte, error) {
+	dek, err := s.householdDEK(ctx, householdID)
+	if err != nil {
+		return nil, err
+	}
+	return vault.Open(dek, sealed)
+}
+
 // RotateHouseholdKeys rewrappuje wszystkie DEK-i gospodarstw z sejfu starego na nowy,
 // w jednej transakcji: albo cały zestaw przechodzi na nowy KEK, albo nic. Zwraca liczbę
 // przepakowanych kluczy. Zaszyfrowane dane nie zmieniają się przy tym wcale.

@@ -10,6 +10,7 @@ import (
 	"mealplan/internal/assistant"
 	"mealplan/internal/auth"
 	"mealplan/internal/config"
+	"mealplan/internal/documents"
 	"mealplan/internal/mealprep"
 	"mealplan/internal/nutrition"
 	"mealplan/internal/pantry"
@@ -30,6 +31,7 @@ type Deps struct {
 	MealPrep    *mealprep.Service
 	Importer    Importer
 	Assistant   *assistant.Service
+	Documents   *documents.Service
 	HealthCheck func(context.Context) error
 }
 
@@ -135,6 +137,12 @@ func (s *Server) routes() []route {
 		{"GET /api/v1/assistant/ingredient-candidates", s.private(s.handleIngredientCandidates)},
 		{"GET /api/v1/assistant/product-batches", s.private(s.handleProductBatches)},
 		{"POST /api/v1/assistant/duplicates", s.private(s.handleAssistantDuplicates)},
+		{"GET /api/v1/documents", s.private(s.handleListDocuments)},
+		{"POST /api/v1/documents", s.private(s.handleUploadDocument)},
+		{"GET /api/v1/documents/{id}", s.private(s.handleGetDocument)},
+		{"GET /api/v1/documents/{id}/file", s.private(s.handleDownloadDocument)},
+		{"PATCH /api/v1/documents/{id}", s.private(s.handlePatchDocument)},
+		{"DELETE /api/v1/documents/{id}", s.private(s.handleDeleteDocument)},
 	}
 }
 

@@ -16,7 +16,7 @@
 | Walidacja wejścia | `sourceUrl` tylko `http` lub `https` z hostem (odrzucone `javascript:`, `data:`); limity długości nazw, liczby składników, ilości i porcji |
 | Członkowie | usunięcie członka kasuje jego sesje w gospodarstwie i czyści go z roli kucharza; ostatniego administratora nie można zdegradować ani usunąć (`409 last_admin`, blokada administratorów w transakcji) |
 | Nagłówki | CSP, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, HSTS przy `Secure`, `Cache-Control: no-store` dla `/api/` |
-| Audyt | tabela `audit_event` (zdarzenia `setup`, `login`, `login_failed`, `invite_created`, `invite_revoked`, `invite_accepted`, `role_changed`, `member_removed`, `secret_changed`, `key_rotated`, `backup_created`, `backup_failed`) |
+| Audyt | tabela `audit_event` (zdarzenia `setup`, `login`, `login_failed`, `invite_created`, `invite_revoked`, `invite_accepted`, `role_changed`, `member_removed`, `secret_changed`, `key_rotated`, `backup_created`, `backup_failed`, `document_opened`, `document_downloaded`) |
 
 ## Import z adresu URL (SSRF)
 
@@ -37,13 +37,14 @@ Import przepisu z linku sprawia, że serwer łączy się z adresem podanym przez
 
 ## Sekrety i sejf
 
-Sekrety gospodarstwa (dziś klucz OpenRouter, od Etapu 2 także pliki dokumentów) są szyfrowane w spoczynku schematem koperty **KEK/DEK**:
+Sekrety gospodarstwa (klucz OpenRouter) i treść plików dokumentów są szyfrowane w spoczynku schematem koperty **KEK/DEK**:
 
 | Element | Co to jest | Gdzie leży |
 |---|---|---|
 | **KEK** (master key) | losowe 32 bajty, klucz szyfrujący klucze | poza bazą: `HOMIE_MASTER_KEY` (base64) albo `HOMIE_MASTER_KEY_FILE`, awaryjnie plik `homie.key` (0600) obok pliku bazy |
 | **DEK** | losowe 32 bajty per gospodarstwo, szyfruje dane i sekrety | w bazie wyłącznie **zawinięty** KEK-iem (tabela `household_key`, tworzony leniwie) |
 | **Sekret** | wartość `enc:v2:` (base64: nonce + AES-256-GCM) | kolumna w tabeli `household` |
+| **Plik dokumentu** | szyfrogram nonce + AES-256-GCM pod katalogiem plików | `FilesDir`/`documents/` (opis: [Dokumenty](#dokumenty-sejf)) |
 
 Zasady:
 
@@ -52,6 +53,22 @@ Zasady:
 - **Stare formaty** są czytane przejrzyście: jawny tekst i `enc:v1:` (poprzedni, globalny klucz z `HOMIE_SECRET_KEY`) są przy pierwszym odczycie podnoszone do `enc:v2:` bez udziału użytkownika. `HOMIE_SECRET_KEY` służy **wyłącznie do odczytu starych blobów** — nowe zapisy zawsze idą przez sejf; po podniesieniu do `enc:v2:` stary klucz nie jest już potrzebny i można go usunąć. Narzędzie do czytania starych blobów nie ładuje ich ponownie jawnym tekstem (szczegóły: [Tryby i konfiguracja](modes.md)).
 - **Rotacja KEK-a**: `homie keys rotate --new-key base64 | --new-key-file plik` przepakowuje (rewrap) wszystkie DEK-i w jednej transakcji — zaszyfrowane dane się nie zmieniają, a stary KEK od razu przestaje działać. Zatrzymaj serwer na czas rotacji (proces trzyma stary KEK w pamięci) i uruchom go z nowym kluczem. **Poprzedni klucz zachowaj chwilę**: kopie zapasowe zrobione przed rotacją nadal go potrzebują.
 - **Kopie zapasowe**: klucz do archiwum jest wyprowadzany z KEK-a przez HKDF-SHA256 (etykieta `homie-backup-v1`) — inny niż KEK (separacja domen), więc można go podać przy odtwarzaniu bez ujawniania KEK-a. Format archiwum opisany przy `homie backup` niżej.
+
+## Dokumenty (Sejf)
+
+Treść pliku dokumentu jest szyfrowana DEK-iem gospodarstwa (AES-256-GCM, schemat koperty z sekcji [Sekrety i sejf](#sekrety-i-sejf)) i zapisywana pod katalogiem plików (`files/documents/<losowy identyfikator>.bin`, uprawnienia 0600). W bazie zostają wyłącznie metadane; **nazwa oryginalna pliku nigdy nie trafia na dysk** — służy tylko do wyświetlenia (i do nagłówka `Content-Disposition` przy pobieraniu).
+
+| Obszar | Rozwiązanie |
+|---|---|
+| Typ pliku | rozpoznawany wyłącznie po treści (`http.DetectContentType` na pierwszych 512 bajtach); deklaracja MIME klienta jest ignorowana; dozwolone wyłącznie PDF, JPEG i PNG (`415 unsupported_type`) |
+| EXIF/GPS | obrazy (JPEG, PNG) są dekodowane i zapisywane od nowa standardową biblioteką — metadane z aparatu (w tym lokalizacja GPS) nie przechodzą; dekodowanie ma limit pikseli (bomba dekompresji: małe archiwum mogłoby rozpakować się do gigabajtów pamięci) |
+| PDF | przechodzi bez zmian, więc **metadane PDF (autor, oprogramowanie) zostają** — świadome ograniczenie, patrz [Model zagrożeń](threat-model.md); punktami łagodzącymi są audyt dostępu i pobieranie zawsze jako załącznik |
+| Download | zawsze `Content-Disposition: attachment` z bezpiecznie zakodowaną nazwą (`mime.FormatMediaType`, RFC 2231), `Content-Type` zapisany po węchu, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` — plik nie otworzy się w przeglądarce w kontekście aplikacji |
+| Uprawnienia | dokument `sensitive` widzi i może usunąć wyłącznie administrator; dla członka zachowuje się jak nieistniejący (`404`, nie `403` — nie ujawniamy jego istnienia); oznaczenie `sensitive` zmienia tylko administrator (`403`) |
+| Izolacja | każde zapytanie niesie `household_id` z sesji; pliki są szyfrowane DEK-iem konkretnego gospodarstwa, więc nawet pomyłka ścieżki nie ujawni treści innemu gospodarstwu (tag GCM) |
+| Ścieżki | klucz storage (`documents/<32 znaki hex>.bin`) generuje serwer z `crypto/rand`; dane wejściowe nigdy nie stają się ścieżką na dysku |
+| Audyt | `document_opened` (szczegóły) i `document_downloaded` (pobranie pliku) z gospodarstwem, użytkownikiem i identyfikatorem dokumentu; lista nie zapisuje zdarzeń |
+| Limity | 25 MB na plik (`http.MaxBytesReader` na całym ciele żądania plus kontrola w domenie) |
 
 ## Kopie zapasowe (`homie backup` / `homie restore`)
 
@@ -75,6 +92,7 @@ Procedura krok po kroku (selfhost i Docker): [Szybki start](quickstart.md#kopia-
 
 ## Znane ograniczenia
 
+- **Metadane PDF nie są usuwane.** PDF zapisujemy bez zmian (nie dekodujemy go do ponownego zapisu, jak obrazy), więc pola dokumentu PDF (autor, oprogramowanie, ewentualne znaczniki) zostają. Punkty łagodzące: audyt dostępu i pobieranie zawsze jako załącznik. Szczegóły: [Dokumenty](#dokumenty-sejf) i [Model zagrożeń](threat-model.md).
 - **CSP dla stylów** dopuszcza `unsafe-inline`, bo Vuetify wstrzykuje arkusz motywu w czasie działania. Skrypty mają ścisłe `script-src 'self'`. Analiza i plan naprawy (nonce): [Model zagrożeń](threat-model.md).
 - **Limiter prób jest w pamięci procesu.** Przy jednej instancji (`selfhost`) wystarcza. W trybie `hosted` z wieloma instancjami trzeba go przenieść do bazy (Etap 5). Restart procesu zeruje liczniki.
 - **Klucz serwera to nie zero-knowledge.** Posiadacz KEK-a (i danej gospodarstwa) może odczytać sekrety; operator hostingu w przyszłym trybie `hosted` widzi KEK-a podanego przez środowisko. Ścieżka przejścia (KEK z hasła administratora) jest zaprojektowana w warstwie koperty: [Model zagrożeń](threat-model.md).

@@ -1,6 +1,7 @@
 package config
 
 import (
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -71,5 +72,38 @@ func TestLoadTrustedProxiesAndSecretKey(t *testing.T) {
 	}
 	if len(c.SecretKey) != 32 {
 		t.Fatalf("expected 32-byte derived secret key, got %d", len(c.SecretKey))
+	}
+}
+
+// FilesDir: zmienna wygrywa; domyślnie files/ obok pliku bazy SQLite, dla Postgresa
+// i baz w pamięci katalog roboczy (./files).
+func TestLoadFilesDir(t *testing.T) {
+	c, err := Load(env(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.FilesDir != filepath.Join(".", "files") {
+		t.Fatalf("default in-memory DSN files dir: %q", c.FilesDir)
+	}
+	c, err = Load(env(map[string]string{"HOMIE_DB_DSN": "file:/data/homie/mealplan.db?_pragma=foreign_keys(1)"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.FilesDir != "/data/homie/files" {
+		t.Fatalf("default sqlite files dir: %q", c.FilesDir)
+	}
+	c, err = Load(env(map[string]string{"HOMIE_DB_DRIVER": "postgres", "HOMIE_DB_DSN": "postgres://x"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.FilesDir != "./files" {
+		t.Fatalf("postgres files dir: %q", c.FilesDir)
+	}
+	c, err = Load(env(map[string]string{"HOMIE_FILES_DIR": "/mnt/sejf"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.FilesDir != "/mnt/sejf" {
+		t.Fatalf("env override: %q", c.FilesDir)
 	}
 }

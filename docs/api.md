@@ -57,6 +57,11 @@ Wszystkie trasy wymagają sesji, a metody modyfikujące także `X-CSRF-Token`. W
 | `POST /prep/dishes/{id}/freeze` | `{"portions", "frozenOn"}` (`frozenOn` opcjonalne, `RRRR-MM-DD`, domyślnie dziś na serwerze; aplikacja wysyła lokalną datę przeglądarki): przenosi pozostałe porcje do zamrażalki; zwraca pozycję zamrażalki |
 | `GET /freezer`, `POST /freezer` | pozycje zamrażalki (`{"items"}`) i dodanie ręczne: `portions`, opcjonalnie `recipeId`, `label` (domyślnie tytuł przepisu), `frozenOn` (domyślnie dziś) |
 | `PUT/DELETE /freezer/{id}` | zamiana i usunięcie pozycji; usunięcie pozycji z przydziałami daje `409 in_use` |
+| `GET /documents?q=&category=&expiring_within=` | lista dokumentów widocznych dla wołającego (wrażliwe — tylko administrator); filtry: `q` (tytuł, wystawca, numer, tagi), `category`, `expiring_within` (dni; `validUntil` między dziś a dziś+N); sortowanie: termin ważności rosnąco (bez terminu na końcu), potem od najnowszych; lista nie zapisuje zdarzeń audytu |
+| `POST /documents` | wgranie dokumentu: `multipart/form-data` (pole `file` + pola metadanych); typ pliku wykrywany po treści (PDF/JPEG/PNG, obrazy bez EXIF/GPS po ponownym zapisie), limit 25 MB; `sensitive` ustawia tylko administrator |
+| `GET/DELETE /documents/{id}` | metadane (zapisuje zdarzenie audytu `document_opened`) i usunięcie dokumentu razem z zaszyfrowanym plikiem; dokument wrażliwy widzi i usuwa tylko administrator (dla członka `404`) |
+| `GET /documents/{id}/file` | pobranie odszyfrowanego pliku (zdarzenie `document_downloaded`); zawsze jako załącznik (`Content-Disposition: attachment`), bez cache |
+| `PATCH /documents/{id}` | zmiana metadanych (plik bez zmian): pola nieobecne zostają, puste daty czyszczą wartość, `tags` to pełna nowa lista; zmiana `sensitive` tylko dla administratora (`403`) |
 | `GET/PUT /household/settings` | ustawienia gospodarstwa: `{"name", "portionsPerMeal"}`; `PUT` zmienia tylko przesłane pola. `portionsPerMeal` (1-20, domyślnie 2) ustawia każdy członek, `name` (1-100 znaków) tylko administrator (`403 forbidden`) |
 | `POST /products/{id}/assign` | `{"name", "recipeIds"}`: wiąże składniki o tej nazwie w podanych przepisach z produktem i zapamiętuje nazwę jako alias; zwraca `{"updated", "aliasAdded", "aliasConflict"}` (`aliasConflict` to nazwa produktu, który już ma ten alias, albo pusty tekst) |
 | `GET /products/{id}/usage` | `{"recipes", "pantry", "foodLog", "shopping"}`: liczba odwołań do produktu |
@@ -84,20 +89,55 @@ Wywołania modelu (`test`, `ingredients`, `duplicates`) mają wspólny z importe
 
 Szczegóły formatu i ograniczeń importu: [import.md](import.md).
 
+### Dokumenty (Sejf)
+
+Dokument to plik (PDF/JPEG/PNG do 25 MB) plus metadane. Treść pliku jest szyfrowana DEK-iem gospodarstwa i ląduje pod katalogiem plików (`files/documents/`), w bazie zostają tylko metadane; nazwa oryginalna służy wyłącznie do wyświetlenia (na dysku jest losowy identyfikator). Szczegóły bezpieczeństwa: [Bezpieczeństwo](security.md#dokumenty-sejf).
+
+```json
+{
+  "id": "…",
+  "title": "Polisa mieszkaniowa",
+  "category": "insurance",
+  "issuer": "PZU",
+  "number": "PL-001",
+  "issuedOn": "2026-01-31",
+  "validFrom": "2026-02-01",
+  "validUntil": "2027-01-31",
+  "notes": "",
+  "tags": ["dom", "ubezpieczenie"],
+  "sensitive": false,
+  "originalFilename": "polisa.pdf",
+  "contentType": "application/pdf",
+  "size": 12345,
+  "sha256": "…",
+  "createdBy": "…",
+  "createdAt": "2026-11-01T12:00:00Z",
+  "updatedAt": "2026-11-01T12:00:00Z"
+}
+```
+
+- Kategorie: `identity`, `property`, `vehicle`, `insurance`, `warranty`, `health`, `contract`, `other`.
+- Daty (`issuedOn`, `validFrom`, `validUntil`) to `RRRR-MM-DD` albo `null`; `validUntil` nie może być wcześniejsze niż `validFrom`.
+- Upload to `multipart/form-data`: pole `file` plus metadane jako form values (`tags` rozdzielane przecinkami, `sensitive` jako `true`/`false`); wgranie wymaga nagłówka `X-CSRF-Token` jak każda zmiana.
+- Typ pliku jest rozpoznawany wyłącznie po treści (deklaracja klienta jest ignorowana): obrazy są zapisywane od nowa bez EXIF/GPS, PDF przechodzi bez zmian (metadane PDF zostają — świadome ograniczenie).
+- Dokument `sensitive` widzi i usuwa wyłącznie administrator; dla członka zachowuje się jak nieistniejący (`404`). Zmiana flagi `sensitive` (upload albo PATCH) poza administracją daje `403`.
+- Szczegóły i pobranie pliku zapisują zdarzenia audytu (`document_opened`, `document_downloaded`); lista — nie.
+
 ### Kody błędów
 
 | Kod | HTTP | Kiedy |
 |---|---|---|
-| `invalid_input` | 422 | błędna walidacja (pola, `sourceUrl`, data tygodnia nie jest poniedziałkiem, edycja pozycji wygenerowanej, kopiowanie tygodnia na ten sam tydzień) |
+| `invalid_input` | 422 | błędna walidacja (pola, `sourceUrl`, data tygodnia nie jest poniedziałkiem, edycja pozycji wygenerowanej, kopiowanie tygodnia na ten sam tydzień, pola dokumentu: długości, daty `RRRR-MM-DD`, tagi, kategoria, okno `expiring_within` 0–365) |
 | `bad_request` | 400 | niepoprawny JSON w treści żądania |
-| `not_found` | 404 | zasób nie istnieje lub należy do innego gospodarstwa |
+| `not_found` | 404 | zasób nie istnieje lub należy do innego gospodarstwa; także dokument wrażliwy widziany przez członka (nie ujawniamy jego istnienia) |
 | `conflict` | 409 | kopiowanie tygodnia na niepusty tydzień |
 | `in_use` | 409 | usunięcie przepisu użytego w planie albo sesji, dania lub pozycji zamrażalki z przydziałami |
 | `last_admin` | 409 | zmiana roli lub usunięcie ostatniego administratora |
-| `forbidden` | 403 | brak uprawnień (np. członek zarządza rolami) |
-| `csrf` | 403 | brak lub błędny nagłówek `X-CSRF-Token` w żądaniu modyfikującym |
-| `too_large` | 413 | treść żądania większa niż 1 MiB |
-| `unsupported_media_type` | 415 | brak nagłówka `Content-Type: application/json` (dotyczy tylko tras publicznych: logowanie, pierwsze uruchomienie, zaproszenia) |
+| `forbidden` | 403 | brak uprawnień (np. członek zarządza rolami albo próbuje oznaczyć dokument jako wrażliwy) |
+| `csrf` | 403 | brak lub błędny nagłówek `X-CSRF-Token` w żądaniu modyfikującym (także `POST /documents` z multipart) |
+| `too_large` | 413 | treść żądania większa niż 1 MiB (JSON) albo plik dokumentu większy niż 25 MB |
+| `unsupported_media_type` | 415 | brak nagłówka `Content-Type: application/json` (tras publicznych) albo `multipart/form-data` przy `POST /documents` |
+| `unsupported_type` | 415 | wgrany plik nie jest PDF, JPEG ani PNG (typ rozpoznany po treści) albo obrazu nie da się zdekodować |
 | `import_blocked` | 422 | adres importu wskazuje na zablokowany zakres (SSRF), także po przekierowaniu |
 | `import_unparsable` | 422 | w źródle importu nie znaleziono przepisu |
 | `import_failed` | 422 | nie udało się pobrać strony (status inny niż 2xx, zły typ treści, za duży plik, zbyt wiele przekierowań, błąd sieci) |

@@ -9,6 +9,7 @@ import (
 
 	"mealplan/internal/assistant"
 	"mealplan/internal/auth"
+	"mealplan/internal/documents"
 	"mealplan/internal/domain"
 	"mealplan/internal/importer"
 	"mealplan/internal/mealprep"
@@ -83,6 +84,10 @@ func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, http.StatusInternalServerError, "pantry_failed", "Nie udało się zaktualizować spiżarni dla sesji gotowania. Zapisz sesję ponownie.")
 	case errors.Is(err, domain.ErrInvalid):
 		writeError(w, http.StatusUnprocessableEntity, "invalid_input", err.Error())
+	case errors.Is(err, documents.ErrTooLarge):
+		writeError(w, http.StatusRequestEntityTooLarge, "too_large", "uploaded file is too large")
+	case errors.Is(err, documents.ErrUnsupported):
+		writeError(w, http.StatusUnsupportedMediaType, "unsupported_type", "only PDF, JPEG and PNG files are supported")
 	case errors.Is(err, store.ErrInUse):
 		writeError(w, http.StatusConflict, "in_use", "resource is still in use")
 	case errors.Is(err, store.ErrConflict):

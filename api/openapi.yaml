@@ -1200,6 +1200,117 @@ paths:
         "422": { $ref: "#/components/responses/Unprocessable" }
         "429": { $ref: "#/components/responses/RateLimited" }
         "502": { $ref: "#/components/responses/BadGateway" }
+  /api/v1/documents:
+    get:
+      summary: List document metadata visible to the caller
+      description: Members see documents not marked sensitive; admins see everything. The list does not produce audit events. Sorted by validUntil (undated last), then newest first.
+      security: [{ session: [] }]
+      parameters:
+        - { name: q, in: query, required: false, schema: { type: string }, description: Search in title, issuer, number and tags (substring; case-insensitive for ASCII letters) }
+        - { name: category, in: query, required: false, schema: { type: string, enum: [identity, property, vehicle, insurance, warranty, health, contract, other] } }
+        - { name: expiring_within, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 365 }, description: Only documents whose validUntil falls between today and today plus N days }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Document" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+    post:
+      summary: Upload a document (multipart/form-data)
+      description: The field `file` plus metadata form values. The file type is detected from content only (declared MIME is ignored); only application/pdf, image/jpeg and image/png are accepted, images are re-saved to strip EXIF/GPS metadata, PDFs are stored as-is (their metadata stays — a known limitation). Maximum 25 MB. The `sensitive` flag may be set only by an admin (403 otherwise).
+      security: [{ session: [], csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: "#/components/schemas/DocumentUpload" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Document" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/CsrfOrForbidden" }
+        "413":
+          description: File (or request body) over 25 MB (code too_large)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "415":
+          description: Content-Type is not multipart/form-data (code unsupported_media_type) or the file is not a decodable PDF/JPEG/PNG (code unsupported_type)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/documents/{id}:
+    get:
+      summary: Document metadata (produces a document_opened audit event)
+      security: [{ session: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Document" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      summary: Change document metadata (the file stays unchanged)
+      description: Absent fields stay unchanged; empty dates clear them; tags is the full new list (empty array clears). Changing `sensitive` requires the admin role (403 for members).
+      security: [{ session: [], csrf: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DocumentPatch" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Document" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/CsrfOrForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+    delete:
+      summary: Delete a document, its metadata and its encrypted file
+      description: A sensitive document can only be deleted by an admin; for members it is invisible (404).
+      security: [{ session: [], csrf: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Csrf" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/v1/documents/{id}/file:
+    get:
+      summary: Download the decrypted file (produces a document_downloaded audit event)
+      description: Always sent as an attachment (Content-Disposition with the original filename), not cached.
+      security: [{ session: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The decrypted file bytes
+          content:
+            application/pdf: { schema: { type: string, format: binary } }
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
 components:
   securitySchemes:
     session: { type: apiKey, in: cookie, name: homie_session }
@@ -1289,7 +1400,63 @@ components:
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
+    UnsupportedType:
+      description: The uploaded file is not a PDF, JPEG or PNG (or the image cannot be decoded) (code unsupported_type)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
   schemas:
+    Document:
+      type: object
+      required: [id, title, category, issuer, number, issuedOn, validFrom, validUntil, notes, tags, sensitive, originalFilename, contentType, size, sha256, createdBy, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        title: { type: string, maxLength: 200 }
+        category: { type: string, enum: [identity, property, vehicle, insurance, warranty, health, contract, other] }
+        issuer: { type: string, maxLength: 200 }
+        number: { type: string, maxLength: 100 }
+        issuedOn: { type: string, format: date, nullable: true }
+        validFrom: { type: string, format: date, nullable: true }
+        validUntil: { type: string, format: date, nullable: true, description: Used by the expiring_within filter and future reminders }
+        notes: { type: string, maxLength: 2000 }
+        tags: { type: array, items: { type: string, maxLength: 40 }, maxItems: 10 }
+        sensitive: { type: boolean, description: True = visible only to household admins }
+        originalFilename: { type: string, maxLength: 255, description: Display-only name; the file on disk uses a random id }
+        contentType: { type: string, enum: [application/pdf, image/jpeg, image/png], description: Detected from content at upload }
+        size: { type: integer, description: Size of the stored (processed) file in bytes }
+        sha256: { type: string, description: SHA-256 of the processed plaintext file }
+        createdBy: { type: string, nullable: true, description: User id; null when the account was removed }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    DocumentUpload:
+      type: object
+      required: [title, category, file]
+      properties:
+        title: { type: string, maxLength: 200 }
+        category: { type: string, enum: [identity, property, vehicle, insurance, warranty, health, contract, other] }
+        issuer: { type: string, maxLength: 200 }
+        number: { type: string, maxLength: 100 }
+        issuedOn: { type: string, format: date, description: Optional; YYYY-MM-DD }
+        validFrom: { type: string, format: date, description: Optional; must not be after validUntil }
+        validUntil: { type: string, format: date, description: Optional; must not be before validFrom }
+        notes: { type: string, maxLength: 2000 }
+        tags: { type: string, description: Comma-separated list (at most 10 tags of 40 characters) }
+        sensitive: { type: boolean, description: Admin only (403 for members) }
+        file: { type: string, format: binary, description: PDF, JPEG or PNG, up to 25 MB; the type is detected from content }
+    DocumentPatch:
+      type: object
+      description: Absent fields stay unchanged; empty strings clear optional dates. tags is the full new list (empty array clears it).
+      properties:
+        title: { type: string, maxLength: 200 }
+        category: { type: string, enum: [identity, property, vehicle, insurance, warranty, health, contract, other] }
+        issuer: { type: string, maxLength: 200 }
+        number: { type: string, maxLength: 100 }
+        issuedOn: { type: string, format: date, nullable: true }
+        validFrom: { type: string, format: date, nullable: true }
+        validUntil: { type: string, format: date, nullable: true }
+        notes: { type: string, maxLength: 2000 }
+        tags: { type: array, items: { type: string, maxLength: 40 }, maxItems: 10 }
+        sensitive: { type: boolean, description: Admin only (403 for members) }
     PrepAllocation:
       type: object
       required: [entryId, date, slot, servings]

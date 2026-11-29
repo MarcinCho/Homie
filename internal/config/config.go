@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"net/netip"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -19,13 +20,17 @@ const (
 )
 
 type Config struct {
-	Mode           Mode
-	Addr           string
-	DBDriver       string // "sqlite" or "postgres"
-	DBDSN          string
-	CookieSecure   bool
-	SessionIdle    time.Duration
-	SessionMax     time.Duration
+	Mode         Mode
+	Addr         string
+	DBDriver     string // "sqlite" or "postgres"
+	DBDSN        string
+	CookieSecure bool
+	SessionIdle  time.Duration
+	SessionMax   time.Duration
+	// FilesDir to katalog plików aplikacji (dziś: zaszyfrowane dokumenty). Wchodzi do
+	// kopii zapasowej (`homie backup` pakuje cały katalog), więc dokumenty lądują tam
+	// samowolnie. Domyślnie files/ obok pliku bazy SQLite, dla Postgresa ./files.
+	FilesDir       string
 	TrustedProxies []netip.Prefix
 	SecretKey      []byte
 	MasterKey      string // HOMIE_MASTER_KEY: base64 klucza KEK (dokładnie 32 B po dekodowaniu)
@@ -64,6 +69,18 @@ func Load(getenv func(string) string) (Config, error) {
 	if v := getenv("HOMIE_DB_DSN"); v != "" {
 		c.DBDSN = v
 	}
+	// Katalog plików (dokumenty): zmienna wygrywa; domyślnie files/ obok pliku bazy
+	// SQLite (jak klucz awaryjny i kopie zapasowe), dla Postgresa katalog roboczy.
+	if v := getenv("HOMIE_FILES_DIR"); v != "" {
+		c.FilesDir = v
+	} else if c.DBDriver == "sqlite" {
+		if f := SQLiteFileFromDSN(c.DBDSN); f != "" {
+			c.FilesDir = filepath.Join(filepath.Dir(f), "files")
+		}
+	}
+	if c.FilesDir == "" {
+		c.FilesDir = "./files"
+	}
 	if v := getenv("HOMIE_COOKIE_SECURE"); v != "" {
 		b, err := strconv.ParseBool(v)
 		if err != nil {
@@ -97,6 +114,19 @@ func Load(getenv func(string) string) (Config, error) {
 	c.MasterKey = getenv("HOMIE_MASTER_KEY")
 	c.MasterKeyFile = getenv("HOMIE_MASTER_KEY_FILE")
 	return c, nil
+}
+
+// SQLiteFileFromDSN wyciąga ścieżkę pliku z DSN SQLite (do lokalizacji katalogu danych:
+// klucza awaryjnego, plików dokumentów i kopii zapasowych). Zwraca "" dla bazy w pamięci.
+func SQLiteFileFromDSN(dsn string) string {
+	s := strings.TrimPrefix(dsn, "file:")
+	if i := strings.IndexByte(s, '?'); i >= 0 {
+		s = s[:i]
+	}
+	if s == "" || s == ":memory:" {
+		return ""
+	}
+	return s
 }
 
 func parseTrustedProxies(raw string) ([]netip.Prefix, error) {

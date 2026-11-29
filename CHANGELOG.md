@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Dokumenty (Sejf) — backend (Etap 2)
+
+- **Moduł Dokumenty (backend)**: dokument = plik (PDF/JPEG/PNG do 25 MB) plus metadane (tytuł, kategoria, wystawca, numer, daty wystawienia i okres ważności, notatka, do 10 tagów). Nowe trasy pod `/api/v1/documents` (lista z filtrami `q`/`category`/`expiring_within`, upload `multipart/form-data`, szczegóły, pobieranie pliku, zmiana metadanych `PATCH`, usuwanie); specyfikacja w `api/openapi.yaml`. Frontend modułu to następny etap.
+- **Szyfrowanie plików**: treść jest szyfrowana DEK-iem gospodarstwa (AES-256-GCM) i ląduje pod katalogiem plików (`files/documents/`, uprawnienia 0600) — w bazie tylko metadane, a oryginalna nazwa pliku nigdy nie trafia na dysk (tylko do wyświetlenia i nagłówka pobierania). Nowa zmienna `HOMIE_FILES_DIR` (domyślnie `files/` obok bazy, dla Postgresa `./files`); `homie backup` pakuje cały katalog plików, więc dokumenty objęte są kopiami zapasowymi automatycznie.
+- **Bezpieczeństwo wgrania**: typ pliku rozpoznawany wyłącznie po treści (MIME sniff pierwszych 512 bajtów, deklaracja klienta ignorowana; `415 unsupported_type` dla innych niż PDF/JPEG/PNG), obrazy dekodowane i zapisywane od nowa (usuwa EXIF/GPS, w tym lokalizację z aparatu), z limitem pikseli przeciw bombie dekompresji; PDF przechodzi bez zmian — metadane PDF zostają (świadome ograniczenie, opisane w threat-model). Pobieranie zawsze jako załącznik (`Content-Disposition: attachment` z bezpiecznie zakodowaną nazwą), bez cache.
+- **Uprawnienia i audyt**: dokument `sensitive` widzi i usuwa wyłącznie administrator (dla członka `404`, jak obcy zasób); flagę `sensitive` zmienia tylko administrator (`403` dla członka). Szczegóły i pobranie pliku zapisują zdarzenia `document_opened`/`document_downloaded` (gospodarstwo, użytkownik, dokument); lista nie zapisuje zdarzeń. Izolacja gospodarstw testowana end-to-end (obcy dokument: `404` na szczegółach, pobieraniu, zmianie i usunięciu).
+- Migracja `0013_documents.sql` (przenośna SQLite/Postgres); nowe kody błędów: `too_large` (413, plik >25 MB) i `unsupported_type` (415). Opis: [API](docs/api.md#dokumenty-sejf), [Bezpieczeństwo](docs/security.md#dokumenty-sejf), [Tryby i konfiguracja](docs/modes.md#katalog-plików-homie_files_dir).
+
 ### Fundamenty bezpieczeństwa (Etap 1)
 
 - **Sejf danych (`internal/vault`)**: szyfrowanie w spoczynku jest zawsze włączone. Klucz serwera (KEK, 32 bajty) przychodzi z `HOMIE_MASTER_KEY` (base64) albo `HOMIE_MASTER_KEY_FILE`; gdy obu brak, pierwsze uruchomienie generuje plik `homie.key` (0600) obok pliku bazy z ostrzeżeniem w logu. Sekrety gospodarstwa szyfruje losowy klucz per gospodarstwo (DEK), w bazie leżący wyłącznie zawinięty KEK-iem (nowa tabela `household_key`, tworzona leniwie).

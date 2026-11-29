@@ -20,6 +20,7 @@ import (
 	"mealplan/internal/auth"
 	"mealplan/internal/backup"
 	"mealplan/internal/config"
+	"mealplan/internal/documents"
 	"mealplan/internal/domain"
 	"mealplan/internal/httpapi"
 	"mealplan/internal/importer"
@@ -149,9 +150,12 @@ func run(log *slog.Logger) error {
 	shoppingSvc.SetSessions(st)
 	assistantSvc := assistant.NewService(st, products, assistant.NewOpenRouter(&http.Client{Timeout: 60 * time.Second}))
 	assistantSvc.SetAudit(st)
+	// Sejf dokumentów: szyfrogramy lądują pod FilesDir (katalog files/ trafia do kopii
+	// zapasowej), a DEK gospodarstwa szyfruje treść w store — nigdy nie wychodzi poza nią.
+	docSvc := documents.New(st, documents.NewFiles(cfg.FilesDir), st, nil)
 	srv := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           httpapi.New(svc, httpapi.Deps{Recipes: recipe.New(st, nil), Products: products, Plan: planSvc, Nutrition: nutrition.New(st, products, nil), Pantry: pantrySvc, MealPrep: prepSvc, Shopping: shoppingSvc, Importer: importer.New(), Assistant: assistantSvc, HealthCheck: db.PingContext}, cfg, spa.Handler(dist), log).Handler(),
+		Handler:           httpapi.New(svc, httpapi.Deps{Recipes: recipe.New(st, nil), Products: products, Plan: planSvc, Nutrition: nutrition.New(st, products, nil), Pantry: pantrySvc, MealPrep: prepSvc, Shopping: shoppingSvc, Importer: importer.New(), Assistant: assistantSvc, Documents: docSvc, HealthCheck: db.PingContext}, cfg, spa.Handler(dist), log).Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,
@@ -179,22 +183,10 @@ func run(log *slog.Logger) error {
 // muszą dostać klucz istniejący.
 func loadVault(cfg config.Config, log *slog.Logger, allowGenerate bool) (*vault.Vault, error) {
 	keyDir := "."
-	if f := sqliteFileFromDSN(cfg.DBDSN); f != "" {
+	if f := config.SQLiteFileFromDSN(cfg.DBDSN); f != "" {
 		keyDir = filepath.Dir(f)
 	}
 	return vault.Load(vault.Options{MasterKey: cfg.MasterKey, MasterKeyFile: cfg.MasterKeyFile, KeyDir: keyDir, AllowGenerate: allowGenerate, Log: log})
-}
-
-// sqliteFileFromDSN wyciąga ścieżkę pliku z DSN SQLite (do lokalizacji klucza i backupu).
-func sqliteFileFromDSN(dsn string) string {
-	s := strings.TrimPrefix(dsn, "file:")
-	if i := strings.IndexByte(s, '?'); i >= 0 {
-		s = s[:i]
-	}
-	if s == "" || s == ":memory:" {
-		return ""
-	}
-	return s
 }
 
 // runBackup tworzy szyfrowaną kopię zapasową: baza SQLite przez VACUUM INTO + katalog
@@ -216,7 +208,7 @@ func runBackup(log *slog.Logger, args []string) error {
 	if cfg.DBDriver != "sqlite" {
 		return errors.New("backup: postgres is not supported yet; use pg_dump (see docs/security.md)")
 	}
-	dbFile := sqliteFileFromDSN(cfg.DBDSN)
+	dbFile := config.SQLiteFileFromDSN(cfg.DBDSN)
 	if dbFile == "" {
 		return errors.New("backup: HOMIE_DB_DSN does not name a SQLite file")
 	}
@@ -238,7 +230,7 @@ func runBackup(log *slog.Logger, args []string) error {
 	size, err := backup.Create(ctx, backup.Source{
 		DB:       db.DB,
 		DBFile:   dbFile,
-		FilesDir: filepath.Join(filepath.Dir(dbFile), "files"),
+		FilesDir: cfg.FilesDir,
 		Out:      *out,
 		Key:      key,
 	})

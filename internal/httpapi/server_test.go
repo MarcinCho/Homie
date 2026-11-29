@@ -18,6 +18,7 @@ import (
 	"mealplan/internal/assistant"
 	"mealplan/internal/auth"
 	"mealplan/internal/config"
+	"mealplan/internal/documents"
 	"mealplan/internal/domain"
 	"mealplan/internal/httpapi"
 	"mealplan/internal/mealprep"
@@ -42,6 +43,9 @@ type env struct {
 	clock *fakeClock
 	imp   *fakeImporter
 	ai    *fakeAI
+	files *documents.Files
+	// filesDir to surowy katalog plików serwisu dokumentów (do podglądu dysku w testach).
+	filesDir string
 	// cookFail makes the pantry hook of meal prep sessions fail while set.
 	cookFail *atomic.Bool
 }
@@ -87,6 +91,8 @@ func newEnv(t *testing.T) *env {
 	t.Helper()
 	st := store.New(storetest.Open(t)).WithVault(testVault(t))
 	clock := &fakeClock{t: time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC)}
+	dir := t.TempDir()
+	files := documents.NewFiles(dir)
 	svc, err := auth.NewService(st, auth.Config{SessionIdle: time.Hour, SessionMax: 24 * time.Hour, InviteTTL: 72 * time.Hour, Hasher: cheap}, clock.Now)
 	if err != nil {
 		t.Fatal(err)
@@ -102,9 +108,9 @@ func newEnv(t *testing.T) *env {
 	fail := &atomic.Bool{}
 	prep := mealprep.New(st, st, flakyHook{inner: pantrySvc, fail: fail}, clock.Now)
 	planSvc.SetPortions(prep)
-	deps := httpapi.Deps{Recipes: recipes, Products: products, Plan: planSvc, Nutrition: nutrition.New(st, products, clock.Now), Pantry: pantrySvc, MealPrep: prep, Shopping: shopping.New(st, st, pantrySvc, products), Importer: imp, Assistant: assistant.NewService(st, products, ai)}
+	deps := httpapi.Deps{Recipes: recipes, Products: products, Plan: planSvc, Nutrition: nutrition.New(st, products, clock.Now), Pantry: pantrySvc, MealPrep: prep, Shopping: shopping.New(st, st, pantrySvc, products), Importer: imp, Assistant: assistant.NewService(st, products, ai), Documents: documents.New(st, files, st, clock.Now)}
 	srv := httpapi.New(svc, deps, cfg, http.NotFoundHandler(), slog.New(slog.NewTextHandler(io.Discard, nil)))
-	return &env{srv: srv, st: st, svc: svc, clock: clock, imp: imp, ai: ai, cookFail: fail}
+	return &env{srv: srv, st: st, svc: svc, clock: clock, imp: imp, ai: ai, files: files, filesDir: dir, cookFail: fail}
 }
 
 // secondHouseholdClient creates an independent household with its own admin and logs in.
