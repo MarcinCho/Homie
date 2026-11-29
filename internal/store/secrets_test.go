@@ -156,7 +156,7 @@ func TestLegacyV1UpgradedOnRead(t *testing.T) {
 	s := newStore(t)
 	seedTwoHouseholds(t, s)
 	blob := encV1Blob(t, legacy, "sk-or-OLD")
-	if _, err := s.DB().Exec(`UPDATE household SET openrouter_key = ? WHERE id = 'hA'`, blob); err != nil {
+	if _, err := s.DB().Exec(s.DB().Rebind(`UPDATE household SET openrouter_key = ? WHERE id = 'hA'`), blob); err != nil {
 		t.Fatal(err)
 	}
 	stLegacy := store.New(s.DB()).WithVault(testVault(t, 1)).WithSecretKey(legacy)
@@ -175,7 +175,7 @@ func TestLegacyV1UpgradedOnRead(t *testing.T) {
 		t.Fatalf("read after upgrade without legacy key: %q %v", k, err)
 	}
 	// enc:v1: bez legacy klucza to błąd (nie może być milcząco potraktowany jako jawny tekst).
-	if _, err := s.DB().Exec(`UPDATE household SET openrouter_key = ? WHERE id = 'hB'`, encV1Blob(t, legacy, "sk-or-OTHER")); err != nil {
+	if _, err := s.DB().Exec(s.DB().Rebind(`UPDATE household SET openrouter_key = ? WHERE id = 'hB'`), encV1Blob(t, legacy, "sk-or-OTHER")); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := s.AssistantSettings(ctx, "hB"); err == nil {

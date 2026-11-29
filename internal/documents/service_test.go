@@ -498,7 +498,9 @@ func TestAuditEventsOnGetAndOpen(t *testing.T) {
 	// a identyfikatory zdarzeń audytu są losowe, więc kolejność byłaby losowa.
 	eventOf := func(typ string) (string, string) {
 		var hid, uid string
-		if err := st.DB().QueryRow(`SELECT household_id, user_id FROM audit_event WHERE type = ?`, typ).Scan(&hid, &uid); err != nil {
+		// Rebind: testy biegają też na Postgresie, który nie zna „?” — store udostępnia Rebind.
+		q := st.DB().Rebind(`SELECT household_id, user_id FROM audit_event WHERE type = ?`)
+		if err := st.DB().QueryRow(q, typ).Scan(&hid, &uid); err != nil {
 			t.Fatal(err)
 		}
 		return hid, uid

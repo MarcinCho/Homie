@@ -125,10 +125,10 @@ func TestPurgeExpiredRemovesExpiredSessionsAndInvites(t *testing.T) {
 		t.Fatal(err)
 	}
 	usedAt := now.Add(-time.Hour).Unix()
-	if _, err := db.Exec(`INSERT INTO invite (id, household_id, token_hash, role, created_by, expires_at, used_at) VALUES
+	if _, err := db.Exec(db.Rebind(`INSERT INTO invite (id, household_id, token_hash, role, created_by, expires_at, used_at) VALUES
 		('i-exp', 'h1', 'th1', 'member', 'u1', ?, NULL),
 		('i-used', 'h1', 'th2', 'member', 'u1', ?, ?),
-		('i-live', 'h1', 'th3', 'member', 'u1', ?, NULL)`,
+		('i-live', 'h1', 'th3', 'member', 'u1', ?, NULL)`),
 		now.Add(-time.Minute).Unix(), now.Add(time.Hour).Unix(), usedAt, now.Add(time.Hour).Unix(),
 	); err != nil {
 		t.Fatal(err)
