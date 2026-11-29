@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"mealplan/internal/assets"
 	"mealplan/internal/assistant"
 	"mealplan/internal/auth"
 	"mealplan/internal/calendar"
@@ -113,7 +114,7 @@ func newEnv(t *testing.T) *env {
 	prep := mealprep.New(st, st, flakyHook{inner: pantrySvc, fail: fail}, clock.Now)
 	planSvc.SetPortions(prep)
 	paymentsSvc := finance.New(st, clock.Now)
-	deps := httpapi.Deps{Recipes: recipes, Products: products, Plan: planSvc, Nutrition: nutrition.New(st, products, clock.Now), Pantry: pantrySvc, MealPrep: prep, Shopping: shopping.New(st, st, pantrySvc, products), Tasks: tasks.New(st, clock.Now), Payments: paymentsSvc, Importer: imp, Assistant: assistant.NewService(st, products, ai), Documents: documents.New(st, files, st, clock.Now), Calendar: calendar.New(st, clock.Now), Reminders: reminders.New(st, clock.Now, nil)}
+	deps := httpapi.Deps{Recipes: recipes, Products: products, Plan: planSvc, Nutrition: nutrition.New(st, products, clock.Now), Pantry: pantrySvc, MealPrep: prep, Shopping: shopping.New(st, st, pantrySvc, products), Tasks: tasks.New(st, clock.Now), Payments: paymentsSvc, Assets: assets.New(st, clock.Now), Importer: imp, Assistant: assistant.NewService(st, products, ai), Documents: documents.New(st, files, st, clock.Now), Calendar: calendar.New(st, clock.Now), Reminders: reminders.New(st, clock.Now, nil)}
 	srv := httpapi.New(svc, deps, cfg, http.NotFoundHandler(), slog.New(slog.NewTextHandler(io.Discard, nil)))
 	return &env{srv: srv, st: st, svc: svc, clock: clock, imp: imp, ai: ai, files: files, filesDir: dir, cookFail: fail}
 }

@@ -44,6 +44,9 @@ func TestBuildDigestFullAndEmpty(t *testing.T) {
 		ExpiringDocuments: []domain.CalendarDocument{
 			{ID: "d1", Title: "Polisa OC", ValidUntil: "2026-12-04"},
 		},
+		ExpiringWarranties: []domain.CalendarAsset{
+			{ID: "a1", Name: "Pralka Bosch", WarrantyUntil: "2026-12-05"},
+		},
 	}
 
 	title, body = reminders.BuildDigest(data, "2026-11-29")
@@ -62,6 +65,8 @@ func TestBuildDigestFullAndEmpty(t *testing.T) {
 		"Zaległe płatności: 145,50 PLN",
 		"Wygasające dokumenty (7 dni):",
 		"- Polisa OC (do 2026-12-04)",
+		"Gwarancje (7 dni):",
+		"- Pralka Bosch (do 2026-12-05)",
 	}, "\n")
 	if body != want {
 		t.Fatalf("unexpected body:\ngot:\n%s\nwant:\n%s", body, want)

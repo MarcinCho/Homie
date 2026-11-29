@@ -45,7 +45,7 @@ func RenderICS(feed domain.CalendarFeed, now time.Time) string {
 }
 
 func collectEvents(feed domain.CalendarFeed) []event {
-	out := make([]event, 0, len(feed.Meals)+len(feed.Tasks)+len(feed.Payments)+len(feed.Documents))
+	out := make([]event, 0, len(feed.Meals)+len(feed.Tasks)+len(feed.Payments)+len(feed.Documents)+len(feed.Assets))
 	for _, m := range feed.Meals {
 		summary := fmt.Sprintf("%s: %s", slotLabelPL(m.Slot), m.Title)
 		if m.CookName != "" {
@@ -81,6 +81,13 @@ func collectEvents(feed domain.CalendarFeed) []event {
 			uid:     "homie-document-" + d.ID + "@homie",
 			date:    d.ValidUntil,
 			summary: "Wygasa: " + d.Title,
+		})
+	}
+	for _, a := range feed.Assets {
+		out = append(out, event{
+			uid:     "homie-asset-" + a.ID + "@homie",
+			date:    a.WarrantyUntil,
+			summary: "Gwarancja wygasa: " + a.Name,
 		})
 	}
 	return out

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Sprzęty (inwentarz) — backend
+
+- **Migracja `0020_assets.sql`**: tabela `asset` z izolacją gospodarstw (`household_id`), kategorią enum, ceną w groszach (`price_cents`), gwarancją (`warranty_months`, `warranty_until`) i opcjonalnym linkiem `receipt_document_id` do tabeli `document` (`ON DELETE SET NULL`).
+- **Domena `internal/assets` i API `/api/v1/assets`**: pełny CRUD (`GET`, `POST`, `GET/{id}`, `PATCH/{id}`, `DELETE/{id}`), filtry `q`/`category`/`warranty_expiring_within`, wyliczanie `warrantyUntil` z przycinaniem końca miesiąca oraz serwerowy status `warrantyStatus` (`none`/`expired`/`expiring`/`active`), kontrola uprawnień przy linkowaniu paragonu `sensitive` (`403` dla członka).
+- **Integracje**: zdarzenia wygasania gwarancji w kanale iCal (`homie-asset-<id>@homie`) oraz sekcja `Gwarancje (7 dni)` w porannym przeglądzie PWA; zaktualizowano `api/openapi.yaml`, `docs/api.md` i `docs/threat-model.md`.
+
 ### Przypomnienia PWA — backend
 
 - **Migracje `0017_reminder_settings.sql`, `0018_push_subscription.sql`, `0019_push_keys.sql`**: ustawienia przypomnień per użytkownik (wiersz tworzony leniwie, domyślnie wyłączone i godzina 8), subskrypcje Web Push (`endpoint`, `p256dh`, `auth`) oraz singleton pary kluczy VAPID P-256 serwera.

@@ -16,6 +16,7 @@ import (
 	"syscall"
 	"time"
 
+	"mealplan/internal/assets"
 	"mealplan/internal/assistant"
 	"mealplan/internal/auth"
 	"mealplan/internal/backup"
@@ -162,7 +163,7 @@ func run(log *slog.Logger) error {
 	go reminders.NewScheduler(remindersSvc).Run(ctx)
 	srv := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           httpapi.New(svc, httpapi.Deps{Recipes: recipe.New(st, nil), Products: products, Plan: planSvc, Nutrition: nutrition.New(st, products, nil), Pantry: pantrySvc, MealPrep: prepSvc, Shopping: shoppingSvc, Tasks: tasks.New(st, nil), Payments: paymentsSvc, Importer: importer.New(), Assistant: assistantSvc, Documents: docSvc, Calendar: calendar.New(st, nil), Reminders: remindersSvc, HealthCheck: db.PingContext}, cfg, spa.Handler(dist), log).Handler(),
+		Handler:           httpapi.New(svc, httpapi.Deps{Recipes: recipe.New(st, nil), Products: products, Plan: planSvc, Nutrition: nutrition.New(st, products, nil), Pantry: pantrySvc, MealPrep: prepSvc, Shopping: shoppingSvc, Tasks: tasks.New(st, nil), Payments: paymentsSvc, Assets: assets.New(st, nil), Importer: importer.New(), Assistant: assistantSvc, Documents: docSvc, Calendar: calendar.New(st, nil), Reminders: remindersSvc, HealthCheck: db.PingContext}, cfg, spa.Handler(dist), log).Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,

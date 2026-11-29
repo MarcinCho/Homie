@@ -214,6 +214,17 @@ func TestReminderDigestDataExcludesSensitiveDocs(t *testing.T) {
 		}
 	}
 
+	// Expiring warranties: within 7d (included), past (excluded), >7d (excluded).
+	for _, a := range []domain.Asset{
+		{ID: "a-ok", HouseholdID: "hA", Name: "Ekspres", Category: "appliance", WarrantyUntil: strPtr("2026-12-05"), CreatedAt: now, UpdatedAt: now},
+		{ID: "a-past", HouseholdID: "hA", Name: "Stary TV", Category: "electronics", WarrantyUntil: strPtr("2026-11-20"), CreatedAt: now, UpdatedAt: now},
+		{ID: "a-late", HouseholdID: "hA", Name: "Rower", Category: "hobby", WarrantyUntil: strPtr("2026-12-20"), CreatedAt: now, UpdatedAt: now},
+	} {
+		if err := s.CreateAsset(ctx, a); err != nil {
+			t.Fatal(err)
+		}
+	}
+
 	data, err := s.ReminderDigestData(ctx, "hA", today, docEnd)
 	if err != nil {
 		t.Fatalf("digest data: %v", err)
@@ -229,5 +240,8 @@ func TestReminderDigestDataExcludesSensitiveDocs(t *testing.T) {
 	}
 	if len(data.ExpiringDocuments) != 1 || data.ExpiringDocuments[0].Title != "Przegląd auta" {
 		t.Fatalf("unexpected docs (sensitive leaked?): %+v", data.ExpiringDocuments)
+	}
+	if len(data.ExpiringWarranties) != 1 || data.ExpiringWarranties[0].Name != "Ekspres" {
+		t.Fatalf("unexpected warranties: %+v", data.ExpiringWarranties)
 	}
 }

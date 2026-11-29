@@ -33,10 +33,18 @@ type CalendarDocument struct {
 	ValidUntil string
 }
 
+// CalendarAsset is an asset with a warranty_until date projected for the iCal feed and reminders.
+type CalendarAsset struct {
+	ID            string
+	Name          string
+	WarrantyUntil string
+}
+
 // CalendarFeed holds all household items within the feed date window.
 type CalendarFeed struct {
 	Meals     []CalendarMeal
 	Tasks     []CalendarTask
 	Payments  []CalendarPayment
 	Documents []CalendarDocument
+	Assets    []CalendarAsset
 }
