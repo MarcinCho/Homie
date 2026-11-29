@@ -22,6 +22,7 @@ import (
 	"mealplan/internal/config"
 	"mealplan/internal/documents"
 	"mealplan/internal/domain"
+	"mealplan/internal/finance"
 	"mealplan/internal/httpapi"
 	"mealplan/internal/importer"
 	"mealplan/internal/mealprep"
@@ -154,9 +155,10 @@ func run(log *slog.Logger) error {
 	// Sejf dokumentów: szyfrogramy lądują pod FilesDir (katalog files/ trafia do kopii
 	// zapasowej), a DEK gospodarstwa szyfruje treść w store — nigdy nie wychodzi poza nią.
 	docSvc := documents.New(st, documents.NewFiles(cfg.FilesDir), st, nil)
+	paymentsSvc := finance.New(st, nil)
 	srv := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           httpapi.New(svc, httpapi.Deps{Recipes: recipe.New(st, nil), Products: products, Plan: planSvc, Nutrition: nutrition.New(st, products, nil), Pantry: pantrySvc, MealPrep: prepSvc, Shopping: shoppingSvc, Tasks: tasks.New(st, nil), Importer: importer.New(), Assistant: assistantSvc, Documents: docSvc, HealthCheck: db.PingContext}, cfg, spa.Handler(dist), log).Handler(),
+		Handler:           httpapi.New(svc, httpapi.Deps{Recipes: recipe.New(st, nil), Products: products, Plan: planSvc, Nutrition: nutrition.New(st, products, nil), Pantry: pantrySvc, MealPrep: prepSvc, Shopping: shoppingSvc, Tasks: tasks.New(st, nil), Payments: paymentsSvc, Importer: importer.New(), Assistant: assistantSvc, Documents: docSvc, HealthCheck: db.PingContext}, cfg, spa.Handler(dist), log).Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,

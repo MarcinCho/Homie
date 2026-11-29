@@ -11,6 +11,7 @@ import (
 	"mealplan/internal/auth"
 	"mealplan/internal/config"
 	"mealplan/internal/documents"
+	"mealplan/internal/finance"
 	"mealplan/internal/mealprep"
 	"mealplan/internal/nutrition"
 	"mealplan/internal/pantry"
@@ -31,6 +32,7 @@ type Deps struct {
 	Pantry      *pantry.Service
 	MealPrep    *mealprep.Service
 	Tasks       *tasks.Service
+	Payments    *finance.Service
 	Importer    Importer
 	Assistant   *assistant.Service
 	Documents   *documents.Service
@@ -150,6 +152,12 @@ func (s *Server) routes() []route {
 		{"GET /api/v1/tasks/{id}", s.private(s.handleGetTask)},
 		{"PATCH /api/v1/tasks/{id}", s.private(s.handlePatchTask)},
 		{"DELETE /api/v1/tasks/{id}", s.private(s.handleDeleteTask)},
+		{"GET /api/v1/payments", s.private(s.handleListPayments)},
+		{"POST /api/v1/payments", s.private(s.handleCreatePayment)},
+		{"GET /api/v1/payments/summary", s.private(s.handlePaymentSummary)},
+		{"GET /api/v1/payments/{id}", s.private(s.handleGetPayment)},
+		{"PATCH /api/v1/payments/{id}", s.private(s.handlePatchPayment)},
+		{"DELETE /api/v1/payments/{id}", s.private(s.handleDeletePayment)},
 	}
 }
 

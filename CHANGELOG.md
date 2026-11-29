@@ -15,6 +15,12 @@
 - **Migracja `0014_tasks.sql`**: tabela `task` z izolacją gospodarstw (`household_id`), wykonawcą (`assignee_id` z `ON DELETE SET NULL`), terminem, priorytetem, kategorią, spójną cyklicznością (`recurrence_interval`, `recurrence_unit`) i statusem (`open`, `done`, `cancelled`).
 - **Domena `internal/tasks` i persystencja w `internal/store`**: walidacja pól i przynależności wykonawcy do gospodarstwa; atomowe ukończenie zadania cyklicznego tworzące w tej samej transakcji następną otwartą instancję (`max(dueDate, dziś) + interwał`); ponowne otwarcie czyszczące `doneAt`/`doneBy`.
 - **API `/api/v1/tasks` i `/api/v1/tasks/{id}`**: `GET` z filtrami (`status`, `assignee_id`, `category`, `due_before`, `overdue`) i sortowaniem (`due_date` NULLS LAST rosnąco, potem `created_at` DESC), `POST`, `GET`, `PATCH` oraz `DELETE`; zaktualizowano `api/openapi.yaml` i `docs/api.md`.
+=======
+### Płatności — backend
+
+- **Migracja `0015_payments.sql` i warstwa store**: tabela `payment` (izolacja gospodarstw, kwoty w groszach `amount_cents`, kierunek `out`/`in`, kategorie, termin `due_date`, opcjonalna cykliczność `month`/`year`, statusy `pending`/`paid`/`skipped`, `paid_on`/`paid_by`), CRUD, filtrowanie, sortowanie (`due_date` NULLS LAST, `created_at` DESC), atomowe `CompletePayment` oraz `PaymentSummary`.
+- **Domena `internal/finance`**: walidacja wejścia, przejścia statusów (`paid` tworzy następną instancję cykliczną z przycinaniem końca miesiąca; `pending` czyści `paid_on`/`paid_by`; `skipped` zamyka bez nowej instancji).
+- **API `/api/v1/payments`**: `GET/POST /payments`, `GET/PATCH/DELETE /payments/{id}`, `GET /payments/summary?month=YYYY-MM`, kontrakt w `api/openapi.yaml` i opis w `docs/api.md`.
 
 ### Fundamenty bezpieczeństwa (Etap 1)
 

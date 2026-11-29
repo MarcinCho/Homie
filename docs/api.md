@@ -74,6 +74,9 @@ Wszystkie trasy wymagają sesji, a metody modyfikujące także `X-CSRF-Token`. W
 | `POST /assistant/duplicates` | `{"productIds"}` (do 80): `{"groups": [{"keepId", "absorbIds", "reason"}]}`; nic nie jest scalane |
 | `GET /tasks`, `POST /tasks` | lista zadań (`{"items"}`) z filtrami `status` (`open\|done\|cancelled\|all`, domyślnie `open`), `assignee_id`, `category`, `due_before`, `overdue` oraz tworzenie zadania (`title`, opcjonalnie `description`, `assigneeId`, `dueDate`, `priority`, `category`, `recurrenceInterval`, `recurrenceUnit`) |
 | `GET/PATCH/DELETE /tasks/{id}` | odczyt, częściowa aktualizacja i usunięcie zadania; `status: "done"` zapisuje `doneAt`/`doneBy` i dla zadań cyklicznych tworzy w tej samej transakcji następne otwarte zadanie (`max(dueDate, dziś) + interwał`), `status: "open"` czyści `doneAt`/`doneBy` |
+| `GET /payments`, `POST /payments` | lista płatności (domyślnie `status=pending`; filtry `status`, `direction`, `category`, `due_before`, `overdue`) i dodanie płatności (`title`, `direction`, `amount_cents`, opcjonalnie `category`, `due_date`, `recur_interval`, `recur_unit`, `notes`) |
+| `GET/PATCH/DELETE /payments/{id}` | odczyt, częściowa zmiana (oznaczenie cyklicznej jako `paid` tworzy następną instancję `pending` w `next`; `pending` czyści `paid_on`/`paid_by`) i usunięcie płatności |
+| `GET /payments/summary?month=YYYY-MM` | bilans miesiąca z opłaconych pozycji (`paid_on`): `{"inCents", "outCents", "byCategory"}` |
 
 Wywołania modelu (`test`, `ingredients`, `duplicates`) mają wspólny z importem limit 10 na minutę na użytkownika i mogą trwać do 60 s. Błędy asystenta: `409 assistant_not_configured` (brak klucza), `502 assistant_bad_key` (klucz odrzucony), `502 assistant_no_credit` (brak środków na koncie), `502 assistant_bad_model` (OpenRouter nie zna modelu albo model nie obsługuje odpowiedzi JSON), `502 assistant_unavailable` (OpenRouter niedostępny albo odpowiedź nie do użycia).
 
