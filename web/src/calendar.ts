@@ -1,13 +1,15 @@
 // Calendar month math shared by the calendar view: full weeks (Mon-Sun) covering a month,
 // and the item kinds a day can hold. Dates are local calendar dates (yyyy-mm-dd), like
 // everywhere else: compared as plain strings.
-import type { Document, Payment, PlanEntry, Task } from './api/types'
+import type { Asset, Document, Payment, PlanEntry, Task } from './api/types'
 import { intl } from './i18n'
 import { isoDate, mondayOf } from './weeks'
 
 // Chip colours come from the theme palette by KIND (never by priority): meals primary, tasks
-// info, payments warning and document validity error — the same hues the dashboard uses.
-export const CAL_KINDS = ['meal', 'task', 'payment', 'document'] as const
+// info, payments warning, document validity error and equipment warranties success — success
+// ("still covered") is the one status hue no other kind claims, the same green the app uses
+// for paid/income amounts.
+export const CAL_KINDS = ['meal', 'task', 'payment', 'document', 'asset'] as const
 
 export type CalKind = (typeof CAL_KINDS)[number]
 
@@ -16,6 +18,7 @@ export const CAL_KIND_COLOR: Record<CalKind, string> = {
   task: 'info',
   payment: 'warning',
   document: 'error',
+  asset: 'success',
 }
 
 // Everything one calendar day holds; keys match the CalKind names so the UI can index by kind.
@@ -25,6 +28,7 @@ export interface CalendarDay {
   task: Task[]
   payment: Payment[]
   document: Document[]
+  asset: Asset[]
 }
 
 function parseMonth(month: string): { y: number; m: number } {

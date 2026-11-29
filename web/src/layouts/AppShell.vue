@@ -50,6 +50,7 @@ const home = { title: t.navToday, icon: 'mdi-home-variant-outline', active: 'mdi
 const documents = { title: t.navDocuments, icon: 'mdi-folder-multiple-outline', active: 'mdi-folder-multiple', to: { name: 'documents' } }
 const tasks = { title: t.navTasks, icon: 'mdi-checkbox-marked-circle-outline', active: 'mdi-checkbox-marked-circle', to: { name: 'tasks' } }
 const payments = { title: t.navPayments, icon: 'mdi-wallet-outline', active: 'mdi-wallet', to: { name: 'payments' } }
+const assets = { title: t.navAssets, icon: 'mdi-television-classic', active: 'mdi-television-classic', to: { name: 'assets' } }
 const calendar = { title: t.navCalendar, icon: 'mdi-calendar-month-outline', active: 'mdi-calendar-month', to: { name: 'calendar' } }
 const members = { title: t.navMembers, icon: 'mdi-account-group-outline', active: 'mdi-account-group', to: { name: 'members' } }
 const account = { title: t.account, icon: 'mdi-account-circle-outline', active: 'mdi-account-circle', to: { name: 'account' } }
@@ -143,6 +144,15 @@ async function logout() {
             @click="navigate"
           >{{ payments.title }}</a>
         </router-link>
+        <router-link v-slot="{ href, navigate, isActive }" :to="assets.to" custom>
+          <a
+            :href="href"
+            class="nav-link"
+            :class="{ on: isActive }"
+            :aria-current="isActive ? 'page' : undefined"
+            @click="navigate"
+          >{{ assets.title }}</a>
+        </router-link>
         <router-link v-slot="{ href, navigate, isActive }" :to="calendar.to" custom>
           <a
             :href="href"
@@ -184,6 +194,7 @@ async function logout() {
           <template v-if="!mdAndUp">
             <!-- Kalendarz to powierzchnia przeglądowa, nie codzienna akcja: na telefonie wchodzi
                  do menu awatara (2 tapnięcia), żeby nie powiększać dolnych zakładek. -->
+            <v-list-item :prepend-icon="assets.icon" :title="assets.title" :to="assets.to" />
             <v-list-item :prepend-icon="calendar.icon" :title="calendar.title" :to="calendar.to" />
             <v-list-item :prepend-icon="members.icon" :title="members.title" :to="members.to" />
             <v-list-item :prepend-icon="account.icon" :title="account.title" :to="account.to" />

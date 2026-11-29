@@ -63,6 +63,11 @@ export function paymentErrorText(e: unknown): string {
   return errorText(e)
 }
 
+export function assetErrorText(e: unknown): string {
+  if (e instanceof ApiError && t.assetErrors[e.code]) return t.assetErrors[e.code]
+  return errorText(e)
+}
+
 // "3 przepisy · 1 w spiżarni · 2 w dzienniku": only the places where the product is used.
 export function usageLine(u: { recipes: number; pantry: number; foodLog: number; shopping: number }): string {
   const parts = [

@@ -30,6 +30,7 @@ const DocumentEditView = () => import('./views/DocumentEditView.vue')
 const TasksView = () => import('./views/TasksView.vue')
 const PaymentsView = () => import('./views/PaymentsView.vue')
 const CalendarView = () => import('./views/CalendarView.vue')
+const AssetsView = () => import('./views/AssetsView.vue')
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -56,6 +57,7 @@ export const router = createRouter({
         { path: 'documents/:id/edit', name: 'document-edit', component: DocumentEditView },
         { path: 'tasks', name: 'tasks', component: TasksView },
         { path: 'payments', name: 'payments', component: PaymentsView },
+        { path: 'assets', name: 'assets', component: AssetsView },
         { path: 'calendar', name: 'calendar', component: CalendarView },
         { path: 'shopping', name: 'shopping', component: ShoppingView },
         { path: 'pantry', name: 'pantry', component: PantryView },

@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { intl } from '../i18n'
 import { CAL_KINDS, CAL_KIND_COLOR, gridDates, gridWeeks, monthBounds, monthTitle, shiftMonth, type CalKind, type CalendarDay } from '../calendar'
+import { warrantyChip } from '../assets'
 import { entryTitle } from '../mealprep'
 import { errorText, t } from '../messages'
 import { currentMonth, formatPln } from '../payments'
@@ -10,11 +11,12 @@ import { validityOf } from '../documents'
 import { isTaskOverdue } from '../tasks'
 import { avatarColor } from '../today'
 import { formatDay, isoDate } from '../weeks'
-import type { Document, Payment, PlanEntry, Slot, Task } from '../api/types'
+import type { Asset, Document, Payment, PlanEntry, Slot, Task } from '../api/types'
 import CookBadge from '../components/notebook/CookBadge.vue'
 import NoteCard from '../components/notebook/NoteCard.vue'
 import NoteRow from '../components/notebook/NoteRow.vue'
 import EmptyState from '../components/EmptyState.vue'
+import { useAssets } from '../stores/assets'
 import { useDocuments } from '../stores/documents'
 import { useMembers } from '../stores/members'
 import { usePayments } from '../stores/payments'
@@ -23,7 +25,8 @@ import { useRecipes } from '../stores/recipes'
 import { useTasks } from '../stores/tasks'
 
 // One common view of everything with a date: meals from the weekly plan, task deadlines,
-// payment due dates and document validity. Four parallel loads, client-side date filtering.
+// payment due dates, document validity and equipment warranty ends. Five parallel loads,
+// client-side date filtering.
 const now = new Date()
 const todayDate = isoDate(now)
 
@@ -31,6 +34,7 @@ const plan = usePlan()
 const tasks = useTasks()
 const payments = usePayments()
 const documents = useDocuments()
+const assets = useAssets()
 const members = useMembers()
 const recipes = useRecipes()
 
@@ -65,6 +69,7 @@ async function load() {
       tasks.load({ status: 'all' }),
       payments.load({ status: 'all' }),
       documents.load(),
+      assets.load(),
       members.load().catch(() => {}),
       recipes.load().catch(() => {}),
     ])
@@ -87,7 +92,7 @@ const dayMap = computed(() => {
   const day = (date: string): CalendarDay => {
     let d = map.get(date)
     if (!d) {
-      d = { date, meal: [], task: [], payment: [], document: [] }
+      d = { date, meal: [], task: [], payment: [], document: [], asset: [] }
       map.set(date, d)
     }
     return d
@@ -97,18 +102,19 @@ const dayMap = computed(() => {
   for (const x of tasks.items) if (x.dueDate) day(x.dueDate).task.push(x)
   for (const p of payments.items) if (p.dueDate) day(p.dueDate).payment.push(p)
   for (const d of documents.items) if (d.validUntil) day(d.validUntil).document.push(d)
+  for (const a of assets.items) if (a.warrantyUntil) day(a.warrantyUntil).asset.push(a)
   return map
 })
 
 const dayOf = (date: string): CalendarDay =>
-  dayMap.value.get(date) ?? { date, meal: [], task: [], payment: [], document: [] }
+  dayMap.value.get(date) ?? { date, meal: [], task: [], payment: [], document: [], asset: [] }
 
 // Kinds present on the day, in a stable order; an empty day gets no marks at all.
 const marksOf = (d: CalendarDay) =>
   CAL_KINDS.filter((k) => d[k].length > 0).map((kind) => ({ kind, count: d[kind].length, label: kindLabel(kind, d[kind].length) }))
 
 function kindLabel(kind: CalKind, n: number): string {
-  return kind === 'meal' ? t.calCountMeal(n) : kind === 'task' ? t.calCountTask(n) : kind === 'payment' ? t.calCountPayment(n) : t.calCountDocument(n)
+  return kind === 'meal' ? t.calCountMeal(n) : kind === 'task' ? t.calCountTask(n) : kind === 'payment' ? t.calCountPayment(n) : kind === 'asset' ? t.calCountAsset(n) : t.calCountDocument(n)
 }
 
 const dayLabel = (d: CalendarDay) => {
@@ -153,6 +159,9 @@ const docValidity = (d: Document) => {
   const prefix = v === 'expired' ? t.documentExpired : t.documentValidToShort
   return { text: `${prefix} ${shortDate(d.validUntil, now)}`, color: v === 'expired' ? 'error' : v === 'soon' ? 'warning' : undefined }
 }
+
+// Equipment warranties: the same chip wording and colours as the inventory view.
+const assetWarranty = (a: Asset) => warrantyChip(a, now)
 
 const dayTitle = computed(() => {
   if (!selected.value) return ''
@@ -241,6 +250,14 @@ const hasData = computed(() => {
         <span class="row-meta">
           <v-chip v-if="docValidity(d).text" size="x-small" :color="docValidity(d).color" :variant="docValidity(d).color ? 'flat' : 'text'" class="mp-num">
             {{ docValidity(d).text }}
+          </v-chip>
+        </span>
+      </NoteRow>
+      <NoteRow v-for="a in day.asset" :key="a.id" :label="t.assetWarranty">
+        <span class="row-title">{{ a.name }}</span>
+        <span class="row-meta">
+          <v-chip v-if="assetWarranty(a).text" size="x-small" :color="assetWarranty(a).color" :variant="assetWarranty(a).color ? 'flat' : 'text'" class="mp-num">
+            {{ assetWarranty(a).text }}
           </v-chip>
         </span>
       </NoteRow>

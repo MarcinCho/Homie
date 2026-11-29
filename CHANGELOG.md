@@ -52,6 +52,12 @@
 - **„Przypomnienia"** na Koncie: przełącznik i godzina przeglądu dnia (0–23) oraz subskrypcja powiadomień push na urządzeniu (Web Push, klucz VAPID z serwera; stany: odmowa, brak wsparcia, brak VAPID; na iPhonie wymagane „Dodaj do ekranu początkowego").
 - Service worker `sw.js`: powiadomienia push (obronny parser payloadu) i klik → powrót do aplikacji; celowo nic nie cachuje — aplikacja czyta świeże dane.
 
+### Sprzęty (inwentarz domu) — frontend
+
+- Nowy moduł **Sprzęty** (`/assets`): inwentarz z chipami gwarancji liczonymi serwerowo — „gwarancja do 20.12.2029", „kończy się …" (≤30 dni), „po gwarancji". Szukajka, kategorie, przełącznik „Kończące się gwarancje", cena w złotych (parsowanie przecinka/kropki jak w Płatnościach), numer seryjny, pokój.
+- Dialog sprzętu: gwarancja w trzech wzajemnie wykluczających trybach (bez / na czas w miesiącach lub latach / do daty) oraz **paragon z Sejfu** (select z listy dokumentów; wrażliwy paragon może podpiąć tylko administrator — błąd pokazywany w dialogu, nic się nie zapisuje).
+- Integracje: piąty blok pulpitu „Gwarancje sprzętów" (okno 30 dni) i piąty rodzaj zdarzeń w kalendarzu. Na telefonie Sprzęty w menu awatara, na desktopie w pasku po Płatnościach.
+
 ### Fundamenty bezpieczeństwa (Etap 1)
 
 - **Sejf danych (`internal/vault`)**: szyfrowanie w spoczynku jest zawsze włączone. Klucz serwera (KEK, 32 bajty) przychodzi z `HOMIE_MASTER_KEY` (base64) albo `HOMIE_MASTER_KEY_FILE`; gdy obu brak, pierwsze uruchomienie generuje plik `homie.key` (0600) obok pliku bazy z ostrzeżeniem w logu. Sekrety gospodarstwa szyfruje losowy klucz per gospodarstwo (DEK), w bazie leżący wyłącznie zawinięty KEK-iem (nowa tabela `household_key`, tworzona leniwie).

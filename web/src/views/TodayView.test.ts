@@ -7,7 +7,7 @@ import { t } from '../messages'
 import { portions, shortDate } from '../polish'
 import { formatPln } from '../payments'
 import { useSession } from '../stores/session'
-import type { DaySummary, Document, Payment, PaymentSummary, PlanEntry, PrepSession, Recipe, Task } from '../api/types'
+import type { Asset, DaySummary, Document, Payment, PaymentSummary, PlanEntry, PrepSession, Recipe, Task } from '../api/types'
 
 const api = vi.hoisted(() => ({ current: (async () => ({})) as (m: string, p: string, b?: unknown) => Promise<unknown> }))
 vi.mock('../api/client', () => ({ api: (m: string, p: string, b?: unknown) => api.current(m, p, b), ApiError: class extends Error {} }))
@@ -63,6 +63,13 @@ function doc(id: string, over: Partial<Document> = {}): Document {
     sha256: '', createdBy: null, createdAt: '', updatedAt: '', ...over,
   }
 }
+function asset(id: string, over: Partial<Asset> = {}): Asset {
+  return {
+    id, name: `Sprzęt ${id}`, category: 'electronics', purchasedOn: '2026-01-20', priceCents: 250000,
+    warrantyMonths: 12, warrantyUntil: '2026-11-20', warrantyStatus: 'expiring', serialNumber: null,
+    location: null, notes: '', receiptDocumentId: null, createdAt: '', updatedAt: '', createdBy: null, ...over,
+  }
+}
 
 type RouteOpts = Partial<{
   sessions: PrepSession[]
@@ -77,6 +84,7 @@ type RouteOpts = Partial<{
   payments: Payment[]
   summary: PaymentSummary | null
   documents: Document[]
+  assets: Asset[]
   failDashOnce: boolean // the dashboard tasks endpoint fails on the first call
 }>
 
@@ -111,6 +119,7 @@ function routes(over: RouteOpts = {}): Routes {
     'GET /payments?status=pending&due_before=2026-11-18': () => ({ items: over.payments ?? [] }),
     'GET /payments/summary?month=2026-11': () => (over.summary === undefined ? { inCents: 0, outCents: 0, byCategory: {} } : over.summary),
     'GET /documents?expiring_within=30': () => over.documents ?? [],
+    'GET /assets?warranty_expiring_within=30': () => ({ items: over.assets ?? [] }),
     'PUT /plan/2026-11-09/entries/e1': (b) => ({ ...list[0], ...(b as object) }),
     'DELETE /me/food-log/l1': () => ({}),
   }
@@ -122,7 +131,7 @@ async function show(r: Routes) {
   const pinia = createPinia()
   setActivePinia(pinia)
   useSession().$patch({ me: { user: { id: 'u1', login: 'marc', displayName: 'Marc' }, household: { id: 'h1', name: 'Dom' }, role: 'admin' } as never, loaded: true })
-  const router = createRouter({ history: createMemoryHistory(), routes: ['setup','login','invite','home','plan','prep','recipes','recipe-import','recipe-new','recipe','recipe-edit','shopping','pantry','account','products','members','tasks','payments','documents'].map((name) => ({ name, path: `/${name}/:id?`, component: { template: '<div/>' } })) })
+  const router = createRouter({ history: createMemoryHistory(), routes: ['setup','login','invite','home','plan','prep','recipes','recipe-import','recipe-new','recipe','recipe-edit','shopping','pantry','account','products','members','tasks','payments','documents','assets'].map((name) => ({ name, path: `/${name}/:id?`, component: { template: '<div/>' } })) })
   await router.push('/home')
   const w = mountWith(TodayView, { global: { plugins: [router] } }, pinia)
   for (let i = 0; i < 5; i++) await flush()
@@ -334,7 +343,7 @@ describe('TodayView', () => {
 
   // ---------- Pulpit: sekcje pod posiłkami ----------
 
-  it('fetches all four dashboard endpoints in parallel with the meals', async () => {
+  it('fetches all five dashboard endpoints in parallel with the meals', async () => {
     const { calls } = await show(routes())
     const paths = calls.filter((c) => c.method === 'GET').map((c) => c.path)
     expect(paths).toEqual(expect.arrayContaining([
@@ -342,6 +351,7 @@ describe('TodayView', () => {
       '/payments?status=pending&due_before=2026-11-18',
       '/payments/summary?month=2026-11',
       '/documents?expiring_within=30',
+      '/assets?warranty_expiring_within=30',
     ]))
   })
 
@@ -412,6 +422,37 @@ describe('TodayView', () => {
     expect(w.find('.dash-card--documents').text()).toContain(t.dashDocumentsEmpty)
   })
 
+  it('lists expiring equipment warranties with their end dates', async () => {
+    const { w } = await show(routes({
+      assets: [
+        asset('a1', { name: 'Telewizor', warrantyUntil: '2026-11-20', warrantyStatus: 'expiring' }),
+        asset('a2', { name: 'Zmywarka', warrantyUntil: '2026-11-14', warrantyStatus: 'active' }),
+        asset('a3', { name: 'Kosiarka', warrantyUntil: null, warrantyStatus: 'none' }),
+      ],
+    }))
+    const card = w.find('.dash-card--warranties')
+    const titles = card.findAll('.dash-title').map((x) => x.text())
+    expect(titles).toEqual(['Zmywarka', 'Telewizor']) // the sooner end date first; no warranty stays out
+    // The chips carry the same wording and colours as the inventory view.
+    const chips = card.findAll('.v-chip')
+    expect(chips[0].classes().some((c) => c.startsWith('bg-') || c.startsWith('text-'))).toBe(false) // active: neutral
+    expect(chips[1].classes()).toContain('bg-warning') // expiring: warning chip
+    expect(card.text()).toContain(shortDate('2026-11-20'))
+    expect(card.text()).toContain(t.assetWarrantyExpiringShort)
+  })
+
+  it('shows the quiet warranties text when nothing ends within 30 days', async () => {
+    const { w } = await show(routes())
+    expect(w.find('.dash-card--warranties').text()).toContain(t.dashWarrantiesEmpty)
+  })
+
+  it('links every warranty row to the assets module', async () => {
+    const { w } = await show(routes({ assets: [asset('a1')] }))
+    const rowHrefs = w.findAll('.dash-card--warranties .note-row a').map((a) => a.attributes('href'))
+    expect(rowHrefs).toEqual(['/assets'])
+    expect([...document.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toContain('/assets')
+  })
+
   it('colors the balance by its sign', async () => {
     const plus = await show(routes({ summary: { inCents: 500000, outCents: 320000, byCategory: {} } }))
     const balance = plus.w.find('[data-test="dash-balance"]')
@@ -432,11 +473,13 @@ describe('TodayView', () => {
     expect(tasks.text()).toContain(t.genericError) // the failure stays inside its block
     expect(w.find('.dash-card--payments').text()).toContain(formatPln(25000))
     expect(w.find('.dash-card--documents').text()).toContain(t.dashDocumentsEmpty)
+    expect(w.find('.dash-card--warranties').text()).toContain(t.dashWarrantiesEmpty)
     expect(w.find('[data-test="dash-balance"]').exists()).toBe(true)
     // the failed section recovers on retry without touching the others
     clickable(t.retry).click()
     for (let i = 0; i < 5; i++) await flush()
     expect(w.find('.dash-card--tasks').text()).toContain(t.dashTasksEmpty)
+    expect(w.find('.dash-card--warranties').text()).toContain(t.dashWarrantiesEmpty)
   })
 
   it('links every section to its module', async () => {
@@ -445,6 +488,7 @@ describe('TodayView', () => {
     expect(hrefs).toContain('/tasks')
     expect(hrefs).toContain('/payments')
     expect(hrefs).toContain('/documents')
+    expect(hrefs).toContain('/assets')
     // every task row leads to the tasks module
     const rowHrefs = w.findAll('.dash-card--tasks .note-row a').map((a) => a.attributes('href'))
     expect(rowHrefs).toEqual(['/tasks'])

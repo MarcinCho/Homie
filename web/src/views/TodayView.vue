@@ -3,7 +3,7 @@ import { intl } from '../i18n'
 import { portions } from '../polish'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useDisplay } from 'vuetify'
-import type { Document, MealNutrition, Payment, PlanEntry, Slot, Task } from '../api/types'
+import type { Asset, Document, MealNutrition, Payment, PlanEntry, Slot, Task } from '../api/types'
 import EmptyState from '../components/EmptyState.vue'
 import DaySummaryCard from '../components/DaySummary.vue'
 import EntryDialog from '../components/EntryDialog.vue'
@@ -29,9 +29,11 @@ import { isoDate, mondayOf, SLOTS, weekDates } from '../weeks'
 import { isTaskOverdue } from '../tasks'
 import { currentMonth, daysFromNowIso, formatPln, isPaymentOverdue } from '../payments'
 import { validityOf } from '../documents'
+import { WARRANTY_EXPIRING_DAYS, warrantyChip } from '../assets'
 import { shortDate } from '../polish'
 import { useTasks } from '../stores/tasks'
 import { usePayments } from '../stores/payments'
+import { useAssets } from '../stores/assets'
 import { useDocuments } from '../stores/documents'
 
 const { mdAndUp } = useDisplay()
@@ -100,6 +102,7 @@ const cookCount = computed(() => {
 const dashTasks = useTasks()
 const dashPayments = usePayments()
 const dashDocuments = useDocuments()
+const dashAssets = useAssets()
 
 interface DashBlock {
   loading: boolean
@@ -108,6 +111,7 @@ interface DashBlock {
 const dashTaskBlock = reactive<DashBlock>({ loading: true, error: '' })
 const dashPaymentBlock = reactive<DashBlock>({ loading: true, error: '' })
 const dashDocumentBlock = reactive<DashBlock>({ loading: true, error: '' })
+const dashWarrantyBlock = reactive<DashBlock>({ loading: true, error: '' })
 const dashSummaryBlock = reactive<DashBlock>({ loading: true, error: '' })
 
 const dashDueBefore = daysFromNowIso(7, now)
@@ -128,12 +132,13 @@ async function dashLoad(block: DashBlock, run: () => Promise<unknown>) {
 const loadDashTasks = () => dashLoad(dashTaskBlock, () => dashTasks.load({ status: 'open', dueBefore: dashDueBefore }))
 const loadDashPayments = () => dashLoad(dashPaymentBlock, () => dashPayments.load({ status: 'pending', dueBefore: dashDueBefore }))
 const loadDashDocuments = () => dashLoad(dashDocumentBlock, () => dashDocuments.load({ expiring: true }))
+const loadDashWarranties = () => dashLoad(dashWarrantyBlock, () => dashAssets.load({ warrantyExpiringWithin: WARRANTY_EXPIRING_DAYS }))
 const loadDashSummary = () => dashLoad(dashSummaryBlock, () => dashPayments.loadSummary(dashMonth))
 
 function loadDash() {
   if (!members.loaded) members.load().catch(() => {})
-  // Cztery pobrania naraz; każde raportuje stan w swoim bloku.
-  return Promise.all([loadDashTasks(), loadDashPayments(), loadDashDocuments(), loadDashSummary()])
+  // Pięć pobrań naraz; każde raportuje stan w swoim bloku.
+  return Promise.all([loadDashTasks(), loadDashPayments(), loadDashDocuments(), loadDashWarranties(), loadDashSummary()])
 }
 
 // Zaległe na początku, potem po terminie; bez terminu na końcu.
@@ -150,6 +155,11 @@ const dashTaskList = computed(() => byDue(dashTasks.items, (x) => x.dueDate, (x)
 const dashPaymentList = computed(() => byDue(dashPayments.items, (x) => x.dueDate, (x) => isPaymentOverdue(x, now)))
 const dashDocumentList = computed(() =>
   byDue(dashDocuments.items, (x) => x.validUntil, (x) => validityOf(x, now) === 'expired'),
+)
+// Gwarancje sprzętów: od najbliższej daty końca; filtr serwera i tak zwraca tylko okno 30 dni,
+// więc każdy wiersz ma datę — bez niej (i tak nietyp) wiersz nie ma co pokazać.
+const dashWarrantyList = computed(() =>
+  byDue(dashAssets.items.filter((x) => x.warrantyUntil), (x) => x.warrantyUntil!, (x) => x.warrantyStatus === 'expired'),
 )
 const dashToPay = computed(() =>
   dashPayments.items.reduce((sum, p) => (p.direction === 'out' ? sum + p.amountCents : sum), 0),
@@ -168,6 +178,9 @@ const dashDocValidity = (d: Document) => {
   const prefix = v === 'expired' ? t.documentExpired : t.documentValidToShort
   return { text: `${prefix} ${shortDate(d.validUntil, now)}`, color: v === 'expired' ? 'error' : v === 'soon' ? 'warning' : undefined }
 }
+
+// Gwarancje: te same chipy co w widoku Sprzęty ("do 12 gru" / "kończy się 12 gru").
+const dashWarrantyChip = (a: Pick<Asset, 'warrantyStatus' | 'warrantyUntil'>) => warrantyChip(a, now)
 
 function label(e: PlanEntry): string {
   return entryTitle(e, e.recipeId ? (recipeTitle.value[e.recipeId] ?? '…') : null)
@@ -431,6 +444,38 @@ async function removeEntry() {
               <template v-if="d.sensitive" #action>
                 <v-chip size="x-small" color="warning" variant="tonal" prepend-icon="mdi-shield-lock-outline">{{ t.documentSensitiveBadge }}</v-chip>
               </template>
+            </NoteRow>
+          </router-link>
+        </div>
+      </NoteCard>
+
+      <NoteCard class="dash-card dash-card--warranties">
+        <template #title><v-icon icon="mdi-shield-check-outline" class="dash-icon" />{{ t.dashWarrantiesTitle }}</template>
+        <template #actions>
+          <v-btn variant="text" size="small" :to="{ name: 'assets' }">{{ t.dashOpenAll }}</v-btn>
+        </template>
+        <div v-if="dashWarrantyBlock.loading" class="dash-state"><v-progress-linear indeterminate :aria-label="t.loading" /></div>
+        <div v-else-if="dashWarrantyBlock.error" class="dash-state text-body-2 text-error">
+          <span>{{ dashWarrantyBlock.error }}</span>
+          <v-btn variant="text" size="small" color="error" @click="loadDashWarranties">{{ t.retry }}</v-btn>
+        </div>
+        <p v-else-if="!dashWarrantyList.length" class="dash-state text-body-2 text-medium-emphasis mb-0">{{ t.dashWarrantiesEmpty }}</p>
+        <div v-else class="dash-rows">
+          <router-link v-for="a in dashWarrantyList" :key="a.id" custom :to="{ name: 'assets' }" v-slot="{ href, navigate }">
+            <NoteRow tag="div" class="dash-row">
+              <template #label>
+                <span class="mp-num" :class="{ 'text-warning font-weight-bold': dashWarrantyChip(a).color === 'warning' }">
+                  {{ a.warrantyUntil ? shortDate(a.warrantyUntil, now) : '—' }}
+                </span>
+              </template>
+              <a :href="href" class="dash-link" @click="navigate">
+                <span class="dash-title">{{ a.name }}</span>
+                <span class="dash-meta">
+                  <v-chip v-if="dashWarrantyChip(a).text" size="x-small" :color="dashWarrantyChip(a).color" :variant="dashWarrantyChip(a).color ? 'flat' : 'text'" class="mp-num">
+                    {{ dashWarrantyChip(a).text }}
+                  </v-chip>
+                </span>
+              </a>
             </NoteRow>
           </router-link>
         </div>

@@ -327,6 +327,28 @@ export interface Payment {
   next?: Payment | null
 }
 
+export type AssetCategory = 'electronics' | 'appliance' | 'furniture' | 'garden' | 'vehicle' | 'hobby' | 'other'
+// Computed server-side, relative to today: the UI never re-counts the days itself.
+export type WarrantyStatus = 'none' | 'active' | 'expiring' | 'expired'
+
+export interface Asset {
+  id: string
+  name: string
+  category: AssetCategory
+  purchasedOn: string | null
+  priceCents: number | null
+  warrantyMonths: number | null
+  warrantyUntil: string | null
+  warrantyStatus: WarrantyStatus
+  serialNumber: string | null
+  location: string | null
+  notes: string
+  receiptDocumentId: string | null
+  createdAt: string
+  updatedAt: string
+  createdBy: string | null
+}
+
 export interface PaymentSummary {
   inCents: number
   outCents: number

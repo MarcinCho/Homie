@@ -104,6 +104,24 @@ const document_ = {
   updatedAt: '2026-01-01T10:00:00Z',
 }
 
+const asset = {
+  id: 'a1',
+  name: 'Telewizor',
+  category: 'electronics',
+  purchasedOn: '2023-12-20',
+  priceCents: 250000,
+  warrantyMonths: 36,
+  warrantyUntil: todayDate,
+  warrantyStatus: 'expiring',
+  serialNumber: 'SN-1',
+  location: 'Salon',
+  notes: '',
+  receiptDocumentId: null,
+  createdAt: '2026-01-01T10:00:00Z',
+  updatedAt: '2026-01-01T10:00:00Z',
+  createdBy: null,
+}
+
 const tasksFixture = [
   task('t1', 'Zadanie otwarte', 'open', futureDate ?? todayDate),
   task('t2', 'Zadanie zrobione', 'done', todayDate),
@@ -121,6 +139,7 @@ function handlerFor() {
     if (p === '/tasks?status=all') return { items: tasksFixture }
     if (p === '/payments?status=all') return { items: [payment('p1', 'out'), payment('p2', 'in')] }
     if (p === '/documents') return [document_]
+    if (p === '/assets') return { items: [asset] }
     if (p === '/household/members') return [member]
     if (p === '/recipes') return [recipe]
     return {}
@@ -160,16 +179,20 @@ describe('CalendarView', () => {
     expect(calls.some((c) => c.path === '/tasks?status=all')).toBe(true)
     expect(calls.some((c) => c.path === '/payments?status=all')).toBe(true)
     expect(calls.some((c) => c.path === '/documents')).toBe(true)
+    expect(calls.some((c) => c.path === '/assets')).toBe(true)
   })
 
   it('renders one mark per kind with a counter in the right day cell', async () => {
     await mountCalendar()
     const today = cell(todayDate)
-    expect(today.querySelectorAll('.cal-mark')).toHaveLength(4)
+    expect(today.querySelectorAll('.cal-mark')).toHaveLength(5)
     expect(today.querySelector('.cal-mark--meal')?.textContent).toBe('1')
     expect(today.querySelector('.cal-mark--task')?.textContent).toBe('1')
     expect(today.querySelector('.cal-mark--payment')?.textContent).toBe('2')
     expect(today.querySelector('.cal-mark--document')?.textContent).toBe('1')
+    expect(today.querySelector('.cal-mark--asset')?.textContent).toBe('1')
+    // The warranty mark carries the success colour, like the app's "still covered" green.
+    expect(today.querySelector('.cal-mark--asset .dot.bg-success')).toBeTruthy()
     // Empty days stay empty: only the days with fixtures carry marks.
     const marked = [...document.querySelectorAll('.cal-day')].filter((d) => d.querySelectorAll('.cal-mark').length)
     expect(marked).toHaveLength(1 + (pastDate ? 1 : 0) + (futureDate ? 1 : 0))
@@ -197,6 +220,11 @@ describe('CalendarView', () => {
     // Documents: validity inside the 30-day window gets the warning chip.
     expect(body).toContain('Paszport')
     expect(panel().querySelector('.v-chip.bg-warning')).toBeTruthy()
+    // Equipment warranties: the row names the asset with the expiry chip.
+    expect(body).toContain('Telewizor')
+    expect(body).toContain(t.assetWarranty)
+    const assetRow = [...panel().querySelectorAll('.note-row')].find((r) => r.textContent?.includes('Telewizor'))
+    expect(assetRow?.querySelector('.v-chip.bg-warning')?.textContent).toContain(t.assetWarrantyExpiringShort)
   })
 
   it('marks an overdue task with the error colour and a chip', async () => {
@@ -247,6 +275,7 @@ describe('CalendarView', () => {
       if (p === '/tasks?status=all') return { items: [] }
       if (p === '/payments?status=all') return { items: [] }
       if (p === '/documents') return []
+      if (p === '/assets') return { items: [] }
       if (p === '/household/members') return [member]
       if (p === '/recipes') return []
       return {}

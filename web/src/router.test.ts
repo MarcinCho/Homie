@@ -14,6 +14,7 @@ describe('router', () => {
     ['/documents/d1/edit', 'document-edit'],
     ['/tasks', 'tasks'],
     ['/payments', 'payments'],
+    ['/assets', 'assets'],
     ['/calendar', 'calendar'],
   ])('resolves %s to %s', (path, name) => {
     expect(router.resolve(path).name).toBe(name)
