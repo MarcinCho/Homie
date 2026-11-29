@@ -9,14 +9,14 @@ type paymentResp struct {
 	ID            string       `json:"id"`
 	Title         string       `json:"title"`
 	Direction     string       `json:"direction"`
-	AmountCents   int64        `json:"amount_cents"`
+	AmountCents   int64        `json:"amountCents"`
 	Category      string       `json:"category"`
-	DueDate       *string      `json:"due_date"`
-	RecurInterval *int         `json:"recur_interval"`
-	RecurUnit     *string      `json:"recur_unit"`
+	DueDate       *string      `json:"dueDate"`
+	RecurInterval *int         `json:"recurInterval"`
+	RecurUnit     *string      `json:"recurUnit"`
 	Status        string       `json:"status"`
-	PaidOn        *string      `json:"paid_on"`
-	PaidBy        *string      `json:"paid_by"`
+	PaidOn        *string      `json:"paidOn"`
+	PaidBy        *string      `json:"paidBy"`
 	Notes         string       `json:"notes"`
 	Next          *paymentResp `json:"next"`
 }
@@ -31,11 +31,11 @@ func TestPaymentsEndToEnd(t *testing.T) {
 	rec := c.do("POST", "/api/v1/payments", map[string]any{
 		"title":          "Czynsz",
 		"direction":      "out",
-		"amount_cents":   250000,
+		"amountCents":   250000,
 		"category":       "housing",
-		"due_date":       "2026-10-25",
-		"recur_interval": 1,
-		"recur_unit":     "month",
+		"dueDate":       "2026-10-25",
+		"recurInterval": 1,
+		"recurUnit":     "month",
 		"notes":          "wspólnota",
 	})
 	if rec.Code != http.StatusCreated {
@@ -45,7 +45,7 @@ func TestPaymentsEndToEnd(t *testing.T) {
 	decode(t, rec, &rent)
 
 	// Validation error (missing direction).
-	if bad := c.do("POST", "/api/v1/payments", map[string]any{"title": "X", "amount_cents": 100}); bad.Code != http.StatusUnprocessableEntity {
+	if bad := c.do("POST", "/api/v1/payments", map[string]any{"title": "X", "amountCents": 100}); bad.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("expected 422, got %d %s", bad.Code, bad.Body)
 	}
 
@@ -76,7 +76,7 @@ func TestPaymentsEndToEnd(t *testing.T) {
 	// PATCH paid with recurrence creates next pending instance.
 	rec = c.do("PATCH", "/api/v1/payments/"+rent.ID, map[string]any{
 		"status":  "paid",
-		"paid_on": "2026-10-26",
+		"paidOn": "2026-10-26",
 	})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("patch paid: %d %s", rec.Code, rec.Body)
@@ -90,7 +90,7 @@ func TestPaymentsEndToEnd(t *testing.T) {
 	// Pay the spawned November rent as well, plus November salary (in) and November electricity (out).
 	if r := c.do("PATCH", "/api/v1/payments/"+patched.Next.ID, map[string]any{
 		"status":  "paid",
-		"paid_on": "2026-11-01",
+		"paidOn": "2026-11-01",
 	}); r.Code != http.StatusOK {
 		t.Fatalf("pay nov rent: %d %s", r.Code, r.Body)
 	}
@@ -98,7 +98,7 @@ func TestPaymentsEndToEnd(t *testing.T) {
 	rec = c.do("POST", "/api/v1/payments", map[string]any{
 		"title":        "Pensja",
 		"direction":    "in",
-		"amount_cents": 800000,
+		"amountCents": 800000,
 	})
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("create income: %d %s", rec.Code, rec.Body)
@@ -107,7 +107,7 @@ func TestPaymentsEndToEnd(t *testing.T) {
 	decode(t, rec, &salary)
 	if r := c.do("PATCH", "/api/v1/payments/"+salary.ID, map[string]any{
 		"status":  "paid",
-		"paid_on": "2026-11-05",
+		"paidOn": "2026-11-05",
 	}); r.Code != http.StatusOK {
 		t.Fatalf("pay salary: %d %s", r.Code, r.Body)
 	}
@@ -115,7 +115,7 @@ func TestPaymentsEndToEnd(t *testing.T) {
 	rec = c.do("POST", "/api/v1/payments", map[string]any{
 		"title":        "Prąd",
 		"direction":    "out",
-		"amount_cents": 32050,
+		"amountCents": 32050,
 		"category":     "utilities",
 	})
 	if rec.Code != http.StatusCreated {
@@ -125,7 +125,7 @@ func TestPaymentsEndToEnd(t *testing.T) {
 	decode(t, rec, &elec)
 	if r := c.do("PATCH", "/api/v1/payments/"+elec.ID, map[string]any{
 		"status":  "paid",
-		"paid_on": "2026-11-06",
+		"paidOn": "2026-11-06",
 	}); r.Code != http.StatusOK {
 		t.Fatalf("pay elec: %d %s", r.Code, r.Body)
 	}

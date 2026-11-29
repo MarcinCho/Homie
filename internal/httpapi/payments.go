@@ -16,18 +16,18 @@ type paymentJSON struct {
 	ID            string       `json:"id"`
 	Title         string       `json:"title"`
 	Direction     string       `json:"direction"`
-	AmountCents   int64        `json:"amount_cents"`
+	AmountCents   int64        `json:"amountCents"`
 	Category      string       `json:"category"`
-	DueDate       *string      `json:"due_date"`
-	RecurInterval *int         `json:"recur_interval"`
-	RecurUnit     *string      `json:"recur_unit"`
+	DueDate       *string      `json:"dueDate"`
+	RecurInterval *int         `json:"recurInterval"`
+	RecurUnit     *string      `json:"recurUnit"`
 	Status        string       `json:"status"`
-	PaidOn        *string      `json:"paid_on"`
-	PaidBy        *string      `json:"paid_by"`
+	PaidOn        *string      `json:"paidOn"`
+	PaidBy        *string      `json:"paidBy"`
 	Notes         string       `json:"notes"`
-	CreatedAt     time.Time    `json:"created_at"`
-	UpdatedAt     time.Time    `json:"updated_at"`
-	CreatedBy     *string      `json:"created_by"`
+	CreatedAt     time.Time    `json:"createdAt"`
+	UpdatedAt     time.Time    `json:"updatedAt"`
+	CreatedBy     *string      `json:"createdBy"`
 	Next          *paymentJSON `json:"next,omitempty"`
 }
 
@@ -100,11 +100,11 @@ func (s *Server) handleCreatePayment(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Title         string  `json:"title"`
 		Direction     string  `json:"direction"`
-		AmountCents   int64   `json:"amount_cents"`
+		AmountCents   int64   `json:"amountCents"`
 		Category      string  `json:"category"`
-		DueDate       *string `json:"due_date"`
-		RecurInterval *int    `json:"recur_interval"`
-		RecurUnit     *string `json:"recur_unit"`
+		DueDate       *string `json:"dueDate"`
+		RecurInterval *int    `json:"recurInterval"`
+		RecurUnit     *string `json:"recurUnit"`
 		Notes         string  `json:"notes"`
 	}
 	if !decode(w, r, &in) {
@@ -141,13 +141,13 @@ func (s *Server) handlePatchPayment(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Title         optField[string] `json:"title"`
 		Direction     optField[string] `json:"direction"`
-		AmountCents   optField[int64]  `json:"amount_cents"`
+		AmountCents   optField[int64]  `json:"amountCents"`
 		Category      optField[string] `json:"category"`
-		DueDate       optField[string] `json:"due_date"`
-		RecurInterval optField[int]    `json:"recur_interval"`
-		RecurUnit     optField[string] `json:"recur_unit"`
+		DueDate       optField[string] `json:"dueDate"`
+		RecurInterval optField[int]    `json:"recurInterval"`
+		RecurUnit     optField[string] `json:"recurUnit"`
 		Status        optField[string] `json:"status"`
-		PaidOn        optField[string] `json:"paid_on"`
+		PaidOn        optField[string] `json:"paidOn"`
 		Notes         optField[string] `json:"notes"`
 	}
 	if !decode(w, r, &in) {

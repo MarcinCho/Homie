@@ -21,6 +21,7 @@
 - **Migracja `0015_payments.sql` i warstwa store**: tabela `payment` (izolacja gospodarstw, kwoty w groszach `amount_cents`, kierunek `out`/`in`, kategorie, termin `due_date`, opcjonalna cykliczność `month`/`year`, statusy `pending`/`paid`/`skipped`, `paid_on`/`paid_by`), CRUD, filtrowanie, sortowanie (`due_date` NULLS LAST, `created_at` DESC), atomowe `CompletePayment` oraz `PaymentSummary`.
 - **Domena `internal/finance`**: walidacja wejścia, przejścia statusów (`paid` tworzy następną instancję cykliczną z przycinaniem końca miesiąca; `pending` czyści `paid_on`/`paid_by`; `skipped` zamyka bez nowej instancji).
 - **API `/api/v1/payments`**: `GET/POST /payments`, `GET/PATCH/DELETE /payments/{id}`, `GET /payments/summary?month=YYYY-MM`, kontrakt w `api/openapi.yaml` i opis w `docs/api.md`.
+- **Spójność JSON**: pola API Płatności używają camelCase jak Zadania i Dokumenty (`amountCents`, `dueDate`, `recurInterval`, `recurUnit`, `paidOn`, `paidBy`, `createdAt`, `updatedAt`, `createdBy`) — ujednolicenie zrobione przed powstaniem frontendu modułu; nazwy kolumn bazy pozostają snake_case, jak w całym schemacie.
 
 ### Fundamenty bezpieczeństwa (Etap 1)
 
