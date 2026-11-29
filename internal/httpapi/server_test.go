@@ -29,6 +29,7 @@ import (
 	"mealplan/internal/shopping"
 	"mealplan/internal/store"
 	"mealplan/internal/store/storetest"
+	"mealplan/internal/tasks"
 )
 
 var cheap = auth.Hasher{Time: 1, Memory: 8 * 1024, Threads: 1}
@@ -102,7 +103,7 @@ func newEnv(t *testing.T) *env {
 	fail := &atomic.Bool{}
 	prep := mealprep.New(st, st, flakyHook{inner: pantrySvc, fail: fail}, clock.Now)
 	planSvc.SetPortions(prep)
-	deps := httpapi.Deps{Recipes: recipes, Products: products, Plan: planSvc, Nutrition: nutrition.New(st, products, clock.Now), Pantry: pantrySvc, MealPrep: prep, Shopping: shopping.New(st, st, pantrySvc, products), Importer: imp, Assistant: assistant.NewService(st, products, ai)}
+	deps := httpapi.Deps{Recipes: recipes, Products: products, Plan: planSvc, Nutrition: nutrition.New(st, products, clock.Now), Pantry: pantrySvc, MealPrep: prep, Shopping: shopping.New(st, st, pantrySvc, products), Tasks: tasks.New(st, clock.Now), Importer: imp, Assistant: assistant.NewService(st, products, ai)}
 	srv := httpapi.New(svc, deps, cfg, http.NotFoundHandler(), slog.New(slog.NewTextHandler(io.Discard, nil)))
 	return &env{srv: srv, st: st, svc: svc, clock: clock, imp: imp, ai: ai, cookFail: fail}
 }
