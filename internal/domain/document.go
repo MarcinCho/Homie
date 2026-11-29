@@ -27,3 +27,14 @@ type Document struct {
 	CreatedAt        time.Time
 	UpdatedAt        time.Time
 }
+
+// DocumentFilter opisuje filtry listy dokumentów. Puste wartości filtrują
+// nieaktywnie. Q to wyszukiwany tekst (nierozróżnianie wielkości liter ASCII
+// dla obu silników; po title, issuer, number i tags; wzorzec escapuje store);
+// ValidUntilFrom/To wyznaczają okno daty ważności (RRRR-MM-DD, włącznie).
+type DocumentFilter struct {
+	Q              string
+	Category       string
+	ValidUntilFrom string
+	ValidUntilTo   string
+}

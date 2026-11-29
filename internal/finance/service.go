@@ -58,12 +58,10 @@ type CreateInput struct {
 	Notes         string
 }
 
-// Opt represents an optional, nullable field in a PATCH request.
-type Opt[T any] struct {
-	Set   bool
-	Null  bool
-	Value T
-}
+// Opt (alias domain.Opt) — rozróżnienie pominięte/null/wartość w PATCH.
+// Definicja z UnmarshalJSON mieszka w internal/domain, tu alias dla pól
+// PatchInput i konstrukcji w testach.
+type Opt[T any] = domain.Opt[T]
 
 // PatchInput holds partial updates for an existing payment.
 type PatchInput struct {
@@ -465,17 +463,5 @@ func nextDueDate(dueDate *string, today string, interval int, unit string) strin
 	if unit == "year" {
 		months = interval * 12
 	}
-	return addMonthsClamped(base, months).Format(dateLayout)
-}
-
-func addMonthsClamped(d time.Time, months int) time.Time {
-	y, m, day := d.Date()
-	total := y*12 + int(m) - 1 + months
-	ny := total / 12
-	nm := time.Month(total%12 + 1)
-	lastDay := time.Date(ny, nm+1, 0, 0, 0, 0, 0, time.UTC).Day()
-	if day > lastDay {
-		day = lastDay
-	}
-	return time.Date(ny, nm, day, 0, 0, 0, 0, time.UTC)
+	return domain.AddMonthsClamped(base, months).Format(dateLayout)
 }

@@ -3,7 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import type { Document } from '../api/types'
 import EmptyState from '../components/EmptyState.vue'
 import NoteRow from '../components/notebook/NoteRow.vue'
-import { DOCUMENT_CATEGORIES, validityOf } from '../documents'
+import { DOCUMENT_CATEGORIES, validityChip } from '../documents'
 import { documentErrorText, t } from '../messages'
 import { shortDate } from '../polish'
 import { useDocuments } from '../stores/documents'
@@ -37,21 +37,6 @@ onMounted(load)
 const shown = computed(() => documents.items)
 // EmptyState invites to add when the vault is truly empty; with an active filter show "no matches".
 const filtered = computed(() => Boolean(query.value) || Boolean(category.value) || expiring.value)
-
-function validityText(d: Document): string {
-  if (!d.validUntil) return ''
-  const v = validityOf(d)
-  const prefix = v === 'expired' ? t.documentExpired : t.documentValidToShort
-  return `${prefix} ${shortDate(d.validUntil)}`
-}
-
-// Chips highlight the window the vault reminds about: losing validity in 30 days or already lost.
-function validityColor(d: Document): string | undefined {
-  const v = validityOf(d)
-  if (v === 'expired') return 'error'
-  if (v === 'soon') return 'warning'
-  return undefined
-}
 </script>
 
 <template>
@@ -104,8 +89,8 @@ function validityColor(d: Document): string | undefined {
           <a :href="href" class="doc-link" :aria-label="`${t.documentOpen}: ${d.title}`" @click="navigate">
             <div class="font-weight-bold">{{ d.title }}</div>
             <div class="d-flex flex-wrap align-center ga-1 mt-1">
-              <v-chip v-if="d.validUntil" size="x-small" :color="validityColor(d)" :variant="validityColor(d) ? 'flat' : 'text'">
-                {{ validityText(d) }}
+              <v-chip v-if="d.validUntil" size="x-small" :color="validityChip(d).color" :variant="validityChip(d).color ? 'flat' : 'text'">
+                {{ validityChip(d).text }}
               </v-chip>
               <v-chip v-for="tag in d.tags" :key="tag" size="x-small">{{ tag }}</v-chip>
             </div>

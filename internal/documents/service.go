@@ -69,7 +69,7 @@ type Repo interface {
 	CreateDocument(ctx context.Context, d domain.Document) error
 	UpdateDocument(ctx context.Context, d domain.Document) error
 	DocumentByID(ctx context.Context, householdID, id string) (domain.Document, error)
-	ListDocuments(ctx context.Context, householdID string, f store.DocumentFilter, includeSensitive bool) ([]domain.Document, error)
+	ListDocuments(ctx context.Context, householdID string, f domain.DocumentFilter, includeSensitive bool) ([]domain.Document, error)
 	DeleteDocument(ctx context.Context, householdID, id string) (string, error)
 	SealHousehold(ctx context.Context, householdID string, data []byte) ([]byte, error)
 	OpenHousehold(ctx context.Context, householdID string, sealed []byte) ([]byte, error)
@@ -194,7 +194,7 @@ func (s *Service) Upload(ctx context.Context, v Viewer, in UploadInput) (domain.
 // List zwraca dokumenty widoczne dla wołającego (członek nie dostaje wrażliwych).
 // Lista nie zapisuje zdarzeń audytu — to tylko spis, nie dostęp do treści.
 func (s *Service) List(ctx context.Context, v Viewer, f ListFilter) ([]domain.Document, error) {
-	sf := store.DocumentFilter{Q: strings.TrimSpace(f.Q), Category: f.Category}
+	sf := domain.DocumentFilter{Q: strings.TrimSpace(f.Q), Category: f.Category}
 	if sf.Category != "" && !ValidCategory(sf.Category) {
 		return nil, invalid("unknown category")
 	}

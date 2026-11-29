@@ -11,16 +11,10 @@ import (
 	"mealplan/internal/domain"
 )
 
-// DocumentFilter opisuje filtry listy dokumentów. Puste wartości filtrują nieaktywnie.
-// Q to wyszukiwany tekst (nierozróżnianie wielkości liter ASCII dla obu silników; po
-// title, issuer, number i tags; wzorzec escapuje store); ValidUntilFrom/To wyznaczają
-// okno daty ważności (RRRR-MM-DD, włącznie).
-type DocumentFilter struct {
-	Q              string
-	Category       string
-	ValidUntilFrom string
-	ValidUntilTo   string
-}
+// DocumentFilter (alias) — definicja i dokumentacja filtrów mieszkają w
+// internal/domain, żeby pakiet documents nie importował warstwy persystencji;
+// alias zostawia odwołania w store bez zmian.
+type DocumentFilter = domain.DocumentFilter
 
 // CreateDocument zapisuje nowy wiersz metadanych. StorageKey musi być unikalny.
 func (s *Store) CreateDocument(ctx context.Context, d domain.Document) error {

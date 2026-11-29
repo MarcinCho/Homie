@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"encoding/json"
 	"net/http"
 	"time"
 
@@ -87,79 +86,50 @@ func (in taskCreateInJSON) toInput() tasks.CreateInput {
 	return out
 }
 
-// optString i optInt odróżniają pominięte pole JSON od wartości null/pustej w żądaniu PATCH.
-type optString struct {
-	set bool
-	val string
-}
-
-func (o *optString) UnmarshalJSON(b []byte) error {
-	o.set = true
-	if string(b) == "null" {
-		o.val = ""
-		return nil
-	}
-	return json.Unmarshal(b, &o.val)
-}
-
-type optInt struct {
-	set bool
-	val int
-}
-
-func (o *optInt) UnmarshalJSON(b []byte) error {
-	o.set = true
-	if string(b) == "null" {
-		o.val = 0
-		return nil
-	}
-	return json.Unmarshal(b, &o.val)
-}
-
+// taskPatchInJSON pola używają domain.Opt — jednej definicji „pominięte/null/
+// wartość" dla całego API (wcześniej optString i optInt były lokalną kopią).
 type taskPatchInJSON struct {
-	Title              optString `json:"title"`
-	Description        optString `json:"description"`
-	AssigneeID         optString `json:"assigneeId"`
-	DueDate            optString `json:"dueDate"`
-	Priority           optString `json:"priority"`
-	Category           optString `json:"category"`
-	RecurrenceInterval optInt    `json:"recurrenceInterval"`
-	RecurrenceUnit     optString `json:"recurrenceUnit"`
-	Status             optString `json:"status"`
+	Title              domain.Opt[string]                `json:"title"`
+	Description        domain.Opt[string]                `json:"description"`
+	AssigneeID         domain.Opt[string]                `json:"assigneeId"`
+	DueDate            domain.Opt[string]                `json:"dueDate"`
+	Priority           domain.Opt[domain.TaskPriority]   `json:"priority"`
+	Category           domain.Opt[domain.TaskCategory]   `json:"category"`
+	RecurrenceInterval domain.Opt[int]                   `json:"recurrenceInterval"`
+	RecurrenceUnit     domain.Opt[domain.RecurrenceUnit] `json:"recurrenceUnit"`
+	Status             domain.Opt[domain.TaskStatus]     `json:"status"`
 }
 
+// toInput mapuje Opt na wskaźnikowe pola serwisu; jawny null daje wartość
+// zerową (czyści pole) — dokładnie ta semantyka obowiązywała dotąd w zadaniach.
 func (in taskPatchInJSON) toInput() tasks.PatchInput {
 	var out tasks.PatchInput
-	if in.Title.set {
-		out.Title = &in.Title.val
+	if in.Title.Set {
+		out.Title = &in.Title.Value
 	}
-	if in.Description.set {
-		out.Description = &in.Description.val
+	if in.Description.Set {
+		out.Description = &in.Description.Value
 	}
-	if in.AssigneeID.set {
-		out.AssigneeID = &in.AssigneeID.val
+	if in.AssigneeID.Set {
+		out.AssigneeID = &in.AssigneeID.Value
 	}
-	if in.DueDate.set {
-		out.DueDate = &in.DueDate.val
+	if in.DueDate.Set {
+		out.DueDate = &in.DueDate.Value
 	}
-	if in.Priority.set {
-		p := domain.TaskPriority(in.Priority.val)
-		out.Priority = &p
+	if in.Priority.Set {
+		out.Priority = &in.Priority.Value
 	}
-	if in.Category.set {
-		c := domain.TaskCategory(in.Category.val)
-		out.Category = &c
+	if in.Category.Set {
+		out.Category = &in.Category.Value
 	}
-	if in.RecurrenceInterval.set {
-		out.RecurrenceInterval = &in.RecurrenceInterval.val
+	if in.RecurrenceInterval.Set {
+		out.RecurrenceInterval = &in.RecurrenceInterval.Value
 	}
-	if in.RecurrenceUnit.set {
-		u := domain.RecurrenceUnit(in.RecurrenceUnit.val)
-		out.RecurrenceUnit = &u
+	if in.RecurrenceUnit.Set {
+		out.RecurrenceUnit = &in.RecurrenceUnit.Value
 	}
-	if in.Status.set {
-		st := domain.TaskStatus(in.Status.val)
-		out.Status = &st
+	if in.Status.Set {
+		out.Status = &in.Status.Value
 	}
 	return out
 }

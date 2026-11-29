@@ -64,6 +64,10 @@
 - **Przegląd dnia przycinany do 3500 bajtów**: Web Push ogranicza payload do ~4 KiB; jeden bardzo długi dzień kończył się milczącą porażką całego powiadomienia, teraz treść jest przycinana bez rocinania znaków UTF-8 (z wielokropkiem).
 - **Cykliczne płatności liczą następny termin jak zadania** — od `max(termin, dziś)`: zapłacona późno pozycja nie tworzy kaskady zaległych rat do odklikiwania (wcześniej następna rata wychodziła z zaległej daty, czyli od razu po terminie).
 - **Kontakt VAPID** powiadomień push to teraz prawdziwy adres (`marcin.chowaniec@outlook.com`) zamiast `mailto:homie@localhost`.
+- **Jedna para helperów zamiast czterech kopii**: `domain.AddMonthsClamped` (przycinanie końca miesiąca — wcześniej osobne kopie w Płatnościach i Sprzętach) oraz `domain.FormatPLN` (kanał iCal i poranny przegląd miały identyczne funkcje).
+- **`domain.Opt[T]`**: jedna definicja „pominięte/null/wartość" dla PATCH w całym API — wcześniej `Opt` w finance, `optField` w obsłudze płatności i `optString`/`optInt` w zadaniach; semantyka JSON bez zmian, testy nietknięte.
+- **`DocumentFilter` mieszka w domenie** (alias zostaje w store): pakiet Dokumentów nie importuje już typu z warstwy persystencji.
+- **`validityChip` w `documents.ts`**: chipy ważności („do 12 gru" / „po terminie…") w jednej wersji — lista, widok szczegółów i pulpit trzymały trzy kopie tego samego formatowania.
 
 ### Fundamenty bezpieczeństwa (Etap 1)
 

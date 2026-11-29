@@ -5,7 +5,7 @@ import { ApiError } from '../api/client'
 import type { Document } from '../api/types'
 import NoteCard from '../components/notebook/NoteCard.vue'
 import NoteRow from '../components/notebook/NoteRow.vue'
-import { formatSize, saveDownload, validityOf } from '../documents'
+import { formatSize, saveDownload, validityChip } from '../documents'
 import { documentErrorText, t } from '../messages'
 import { shortDate } from '../polish'
 import { useDocuments } from '../stores/documents'
@@ -44,11 +44,7 @@ async function load(targetId: string) {
 
 watch(id, (nextId) => { void load(nextId) }, { immediate: true })
 
-const validityText = computed(() => {
-  if (!doc.value?.validUntil) return ''
-  const prefix = validityOf(doc.value) === 'expired' ? t.documentExpired : t.documentValidToShort
-  return `${prefix} ${shortDate(doc.value.validUntil)}`
-})
+const validityText = computed(() => (doc.value ? validityChip(doc.value).text : ''))
 
 async function download() {
   if (!doc.value || downloading.value) return
@@ -145,7 +141,7 @@ async function createTaskFromValidity() {
           v-if="doc.validFrom || doc.validUntil"
           tag="div"
           :label="t.documentValidTo"
-          :class="{ 'text-error font-weight-bold': validityOf(doc) === 'expired' }"
+          :class="{ 'text-error font-weight-bold': validityChip(doc).color === 'error' }"
         >
           <template v-if="doc.validFrom">{{ t.documentValidFromShort }} {{ shortDate(doc.validFrom) }}&nbsp;&nbsp;</template>
           <template v-if="doc.validUntil">{{ validityText }}</template>

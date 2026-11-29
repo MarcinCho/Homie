@@ -162,18 +162,6 @@ func parseDate(s string) (time.Time, error) {
 	return t.UTC(), nil
 }
 
-func addMonthsClamped(d time.Time, months int) time.Time {
-	y, m, day := d.Date()
-	total := y*12 + int(m) - 1 + months
-	ny := total / 12
-	nm := time.Month(total%12 + 1)
-	lastDay := time.Date(ny, nm+1, 0, 0, 0, 0, 0, time.UTC).Day()
-	if day > lastDay {
-		day = lastDay
-	}
-	return time.Date(ny, nm, day, 0, 0, 0, 0, time.UTC)
-}
-
 func validateName(raw string) (string, error) {
 	if domain.HasControl(raw) {
 		return "", invalid("name must not contain control characters")
@@ -266,7 +254,7 @@ func resolveWarranty(purchasedOn *string, months *int, until *string) (*int, *st
 		if err != nil {
 			return nil, nil, err
 		}
-		computed := addMonthsClamped(pDate, *months).Format(dateLayout)
+		computed := domain.AddMonthsClamped(pDate, *months).Format(dateLayout)
 		return months, &computed, nil
 	}
 	if until != nil {

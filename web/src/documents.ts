@@ -2,6 +2,8 @@
 // Dates are local calendar dates (yyyy-mm-dd), like in the pantry: compare as plain strings.
 import type { Document, DocumentCategory } from './api/types'
 import { intl } from './i18n'
+import { t } from './messages'
+import { shortDate } from './polish'
 import { isoDate } from './weeks'
 
 // Codes of the API contract (docs/api.md), labels come from the dictionaries.
@@ -22,6 +24,22 @@ export function validityOf(doc: Pick<Document, 'validUntil'>, now: Date = new Da
   if (doc.validUntil < today) return 'expired'
   if (doc.validUntil <= limit) return 'soon'
   return 'ok'
+}
+
+// Chip daty ważności: „do 12 gru" albo „po terminie 12 gru" plus kolor okna
+// (error po terminie, warning w ciągu 30 dni). Jedna wersja dla listy, widoku
+// i pulpitu — wcześniej trzy widoki trzymały własne kopie tego formatowania.
+export function validityChip(
+  doc: Pick<Document, 'validUntil'>,
+  now: Date = new Date(),
+): { text: string; color: string | undefined } {
+  if (!doc.validUntil) return { text: '', color: undefined }
+  const v = validityOf(doc, now)
+  const prefix = v === 'expired' ? t.documentExpired : t.documentValidToShort
+  return {
+    text: `${prefix} ${shortDate(doc.validUntil, now)}`,
+    color: v === 'expired' ? 'error' : v === 'soon' ? 'warning' : undefined,
+  }
 }
 
 // 12345 → "12 kB", 5 000 000 → "4,8 MB" (or "4.8 MB" in English, via Intl).

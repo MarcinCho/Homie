@@ -69,7 +69,7 @@ func collectEvents(feed domain.CalendarFeed) []event {
 		})
 	}
 	for _, p := range feed.Payments {
-		summary := fmt.Sprintf("Do zapłacenia: %s (%s)", p.Title, formatAmountPLN(p.AmountCents))
+		summary := fmt.Sprintf("Do zapłacenia: %s (%s)", p.Title, domain.FormatPLN(p.AmountCents))
 		out = append(out, event{
 			uid:     "homie-payment-" + p.ID + "@homie",
 			date:    p.DueDate,
@@ -106,15 +106,6 @@ func slotLabelPL(s domain.Slot) string {
 	default:
 		return string(s)
 	}
-}
-
-func formatAmountPLN(cents int) string {
-	sign := ""
-	if cents < 0 {
-		sign = "-"
-		cents = -cents
-	}
-	return fmt.Sprintf("%s%d,%02d PLN", sign, cents/100, cents%100)
 }
 
 // EscapeText escapes TEXT property values according to RFC 5545 section 3.3.11.

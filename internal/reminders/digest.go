@@ -49,11 +49,11 @@ func BuildDigest(data domain.ReminderDigestData, today string) (title, body stri
 		if len(data.PaymentsDueToday) > 0 {
 			lines = append(lines, "Płatności na dziś:")
 			for _, p := range data.PaymentsDueToday {
-				lines = append(lines, fmt.Sprintf("- %s (%s)", p.Title, formatAmountPLN(p.AmountCents)))
+				lines = append(lines, fmt.Sprintf("- %s (%s)", p.Title, domain.FormatPLN(p.AmountCents)))
 			}
 		}
 		if data.OverduePaymentsCents > 0 {
-			lines = append(lines, fmt.Sprintf("Zaległe płatności: %s", formatAmountPLN(data.OverduePaymentsCents)))
+			lines = append(lines, fmt.Sprintf("Zaległe płatności: %s", domain.FormatPLN(data.OverduePaymentsCents)))
 		}
 		sections = append(sections, strings.Join(lines, "\n"))
 	}
@@ -112,13 +112,4 @@ func slotLabelPL(s domain.Slot) string {
 	default:
 		return string(s)
 	}
-}
-
-func formatAmountPLN(cents int) string {
-	sign := ""
-	if cents < 0 {
-		sign = "-"
-		cents = -cents
-	}
-	return fmt.Sprintf("%s%d,%02d PLN", sign, cents/100, cents%100)
 }

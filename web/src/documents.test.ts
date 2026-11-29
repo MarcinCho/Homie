@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { DOCUMENT_CATEGORIES, EXPIRING_DAYS, formatSize, saveDownload, validityOf } from './documents'
+import { DOCUMENT_CATEGORIES, EXPIRING_DAYS, formatSize, saveDownload, validityChip, validityOf } from './documents'
 
 describe('validityOf', () => {
   const now = new Date(2026, 10, 29) // 2026-11-29
@@ -55,5 +55,22 @@ describe('saveDownload', () => {
     expect(createObjectURL).toHaveBeenCalledWith(blob)
     expect(click).toHaveBeenCalledOnce()
     expect(revokeObjectURL).toHaveBeenCalledWith(url)
+  })
+})
+
+describe('validityChip', () => {
+  const now = new Date(2026, 10, 29)
+
+  it('stays empty without a date and colours each window', () => {
+    expect(validityChip({ validUntil: null }, now)).toEqual({ text: '', color: undefined })
+    expect(validityChip({ validUntil: '2026-11-01' }, now).color).toBe('error')
+    expect(validityChip({ validUntil: '2026-12-10' }, now).color).toBe('warning')
+    expect(validityChip({ validUntil: '2027-06-01' }, now).color).toBeUndefined()
+  })
+
+  it('builds the text with the prefix and the short date', () => {
+    const chip = validityChip({ validUntil: '2026-12-10' }, now)
+    expect(chip.text.length).toBeGreaterThan(0)
+    expect(chip.text).toContain('10') // dzień z krótkiej daty (reszta zależy od słownika i Intl)
   })
 })

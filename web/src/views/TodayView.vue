@@ -28,7 +28,7 @@ import { formatNumber } from '../nutrition'
 import { isoDate, mondayOf, SLOTS, weekDates } from '../weeks'
 import { isTaskOverdue } from '../tasks'
 import { currentMonth, daysFromNowIso, formatPln, isPaymentOverdue } from '../payments'
-import { validityOf } from '../documents'
+import { validityChip, validityOf } from '../documents'
 import { WARRANTY_EXPIRING_DAYS, warrantyChip } from '../assets'
 import { shortDate } from '../polish'
 import { useTasks } from '../stores/tasks'
@@ -172,12 +172,8 @@ const dashAmount = (p: Payment) => (p.direction === 'in' ? `+${formatPln(p.amoun
 const dashAmountClass = (p: Payment) => (p.direction === 'in' ? 'text-success' : 'text-error')
 
 // Wzorce z documents.ts: "do 12 gru" albo "po terminie 12 gru", kolor wg okna ważności.
-const dashDocValidity = (d: Document) => {
-  if (!d.validUntil) return { text: '', color: undefined as string | undefined }
-  const v = validityOf(d, now)
-  const prefix = v === 'expired' ? t.documentExpired : t.documentValidToShort
-  return { text: `${prefix} ${shortDate(d.validUntil, now)}`, color: v === 'expired' ? 'error' : v === 'soon' ? 'warning' : undefined }
-}
+// Wrapper wiąże chip z zegarem pulpitu (fixed `now` dla całego widoku).
+const dashDocValidity = (d: Document) => validityChip(d, now)
 
 // Gwarancje: te same chipy co w widoku Sprzęty ("do 12 gru" / "kończy się 12 gru").
 const dashWarrantyChip = (a: Pick<Asset, 'warrantyStatus' | 'warrantyUntil'>) => warrantyChip(a, now)

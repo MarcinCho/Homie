@@ -1,8 +1,6 @@
 package httpapi
 
 import (
-	"bytes"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -49,22 +47,6 @@ func toPaymentJSON(p domain.Payment) paymentJSON {
 		UpdatedAt:     p.UpdatedAt,
 		CreatedBy:     p.CreatedBy,
 	}
-}
-
-type optField[T any] struct {
-	finance.Opt[T]
-}
-
-func (o *optField[T]) UnmarshalJSON(data []byte) error {
-	o.Set = true
-	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
-		o.Null = true
-		var zero T
-		o.Value = zero
-		return nil
-	}
-	o.Null = false
-	return json.Unmarshal(data, &o.Value)
 }
 
 func (s *Server) handleListPayments(w http.ResponseWriter, r *http.Request) {
@@ -139,32 +121,32 @@ func (s *Server) handleGetPayment(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handlePatchPayment(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Title         optField[string] `json:"title"`
-		Direction     optField[string] `json:"direction"`
-		AmountCents   optField[int64]  `json:"amountCents"`
-		Category      optField[string] `json:"category"`
-		DueDate       optField[string] `json:"dueDate"`
-		RecurInterval optField[int]    `json:"recurInterval"`
-		RecurUnit     optField[string] `json:"recurUnit"`
-		Status        optField[string] `json:"status"`
-		PaidOn        optField[string] `json:"paidOn"`
-		Notes         optField[string] `json:"notes"`
+		Title         finance.Opt[string] `json:"title"`
+		Direction     finance.Opt[string] `json:"direction"`
+		AmountCents   finance.Opt[int64]  `json:"amountCents"`
+		Category      finance.Opt[string] `json:"category"`
+		DueDate       finance.Opt[string] `json:"dueDate"`
+		RecurInterval finance.Opt[int]    `json:"recurInterval"`
+		RecurUnit     finance.Opt[string] `json:"recurUnit"`
+		Status        finance.Opt[string] `json:"status"`
+		PaidOn        finance.Opt[string] `json:"paidOn"`
+		Notes         finance.Opt[string] `json:"notes"`
 	}
 	if !decode(w, r, &in) {
 		return
 	}
 	pr := principalFrom(r)
 	res, err := s.deps.Payments.Patch(r.Context(), pr.HouseholdID, pr.UserID, r.PathValue("id"), finance.PatchInput{
-		Title:         in.Title.Opt,
-		Direction:     in.Direction.Opt,
-		AmountCents:   in.AmountCents.Opt,
-		Category:      in.Category.Opt,
-		DueDate:       in.DueDate.Opt,
-		RecurInterval: in.RecurInterval.Opt,
-		RecurUnit:     in.RecurUnit.Opt,
-		Status:        in.Status.Opt,
-		PaidOn:        in.PaidOn.Opt,
-		Notes:         in.Notes.Opt,
+		Title:         in.Title,
+		Direction:     in.Direction,
+		AmountCents:   in.AmountCents,
+		Category:      in.Category,
+		DueDate:       in.DueDate,
+		RecurInterval: in.RecurInterval,
+		RecurUnit:     in.RecurUnit,
+		Status:        in.Status,
+		PaidOn:        in.PaidOn,
+		Notes:         in.Notes,
 	})
 	if err != nil {
 		s.fail(w, r, err)
