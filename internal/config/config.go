@@ -1,4 +1,5 @@
-// Package config loads runtime configuration from MEALPLAN_* environment variables.
+// Package config loads runtime configuration from HOMIE_* environment variables.
+// (Homie dawniej nazywał się Mealplan; zmienne miały wtedy prefix MEALPLAN_.)
 package config
 
 import (
@@ -29,6 +30,8 @@ type Config struct {
 	SecretKey      []byte
 }
 
+// Nazwa pliku bazy zachowuje starą nazwę projektu: zmiana na homie.db utworzyłaby
+// istniejącym instalacjom nową, pustą bazę. Dane Mealplana zostają bezstratnie.
 const defaultSQLiteDSN = "file:mealplan.db?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)"
 
 func Load(getenv func(string) string) (Config, error) {
@@ -41,48 +44,48 @@ func Load(getenv func(string) string) (Config, error) {
 		SessionIdle:  7 * 24 * time.Hour,
 		SessionMax:   30 * 24 * time.Hour,
 	}
-	if v := getenv("MEALPLAN_MODE"); v != "" {
+	if v := getenv("HOMIE_MODE"); v != "" {
 		c.Mode = Mode(v)
 	}
 	if c.Mode != ModeSelfhost && c.Mode != ModeHosted {
-		return Config{}, fmt.Errorf("MEALPLAN_MODE: unknown mode %q", c.Mode)
+		return Config{}, fmt.Errorf("HOMIE_MODE: unknown mode %q", c.Mode)
 	}
-	if v := getenv("MEALPLAN_ADDR"); v != "" {
+	if v := getenv("HOMIE_ADDR"); v != "" {
 		c.Addr = v
 	}
-	if v := getenv("MEALPLAN_DB_DRIVER"); v != "" {
+	if v := getenv("HOMIE_DB_DRIVER"); v != "" {
 		c.DBDriver = v
 	}
 	if c.DBDriver != "sqlite" && c.DBDriver != "postgres" {
-		return Config{}, fmt.Errorf("MEALPLAN_DB_DRIVER: unknown driver %q", c.DBDriver)
+		return Config{}, fmt.Errorf("HOMIE_DB_DRIVER: unknown driver %q", c.DBDriver)
 	}
-	if v := getenv("MEALPLAN_DB_DSN"); v != "" {
+	if v := getenv("HOMIE_DB_DSN"); v != "" {
 		c.DBDSN = v
 	}
-	if v := getenv("MEALPLAN_COOKIE_SECURE"); v != "" {
+	if v := getenv("HOMIE_COOKIE_SECURE"); v != "" {
 		b, err := strconv.ParseBool(v)
 		if err != nil {
-			return Config{}, fmt.Errorf("MEALPLAN_COOKIE_SECURE: %w", err)
+			return Config{}, fmt.Errorf("HOMIE_COOKIE_SECURE: %w", err)
 		}
 		c.CookieSecure = b
 	}
-	if err := parseDuration(getenv, "MEALPLAN_SESSION_IDLE", &c.SessionIdle); err != nil {
+	if err := parseDuration(getenv, "HOMIE_SESSION_IDLE", &c.SessionIdle); err != nil {
 		return Config{}, err
 	}
-	if err := parseDuration(getenv, "MEALPLAN_SESSION_MAX", &c.SessionMax); err != nil {
+	if err := parseDuration(getenv, "HOMIE_SESSION_MAX", &c.SessionMax); err != nil {
 		return Config{}, err
 	}
 	if c.SessionMax < c.SessionIdle {
-		return Config{}, fmt.Errorf("MEALPLAN_SESSION_MAX must not be shorter than MEALPLAN_SESSION_IDLE")
+		return Config{}, fmt.Errorf("HOMIE_SESSION_MAX must not be shorter than HOMIE_SESSION_IDLE")
 	}
-	if v := getenv("MEALPLAN_TRUSTED_PROXIES"); v != "" {
+	if v := getenv("HOMIE_TRUSTED_PROXIES"); v != "" {
 		proxies, err := parseTrustedProxies(v)
 		if err != nil {
-			return Config{}, fmt.Errorf("MEALPLAN_TRUSTED_PROXIES: %w", err)
+			return Config{}, fmt.Errorf("HOMIE_TRUSTED_PROXIES: %w", err)
 		}
 		c.TrustedProxies = proxies
 	}
-	if v := getenv("MEALPLAN_SECRET_KEY"); v != "" {
+	if v := getenv("HOMIE_SECRET_KEY"); v != "" {
 		sum := sha256.Sum256([]byte(v))
 		c.SecretKey = sum[:]
 	}

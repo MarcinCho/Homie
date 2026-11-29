@@ -2,7 +2,10 @@
 // Add a name here when a template starts using a new mdi-* icon; icons.test.ts checks it.
 import {
   mdiAccount,
+  mdiAccountCircle,
+  mdiAccountCircleOutline,
   mdiAccountCogOutline,
+  mdiAccountGroup,
   mdiAccountGroupOutline,
   mdiAlertCircleOutline,
   mdiAlertOutline,
@@ -15,6 +18,7 @@ import {
   mdiCartOutline,
   mdiCheck,
   mdiCheckCircle,
+  mdiChevronDown,
   mdiChevronLeft,
   mdiChevronRight,
   mdiCircleOutline,
@@ -47,7 +51,10 @@ import {
 
 export const ICONS: Record<string, string> = {
   'mdi-account': mdiAccount,
+  'mdi-account-circle': mdiAccountCircle,
+  'mdi-account-circle-outline': mdiAccountCircleOutline,
   'mdi-account-cog-outline': mdiAccountCogOutline,
+  'mdi-account-group': mdiAccountGroup,
   'mdi-account-group-outline': mdiAccountGroupOutline,
   'mdi-alert-circle-outline': mdiAlertCircleOutline,
   'mdi-alert-outline': mdiAlertOutline,
@@ -60,6 +67,7 @@ export const ICONS: Record<string, string> = {
   'mdi-cart-outline': mdiCartOutline,
   'mdi-check': mdiCheck,
   'mdi-check-circle': mdiCheckCircle,
+  'mdi-chevron-down': mdiChevronDown,
   'mdi-chevron-left': mdiChevronLeft,
   'mdi-chevron-right': mdiChevronRight,
   'mdi-circle-outline': mdiCircleOutline,

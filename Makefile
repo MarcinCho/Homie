@@ -4,11 +4,11 @@ web:
 	cd web && npm ci && npm run build
 
 build: web
-	CGO_ENABLED=0 go build -o bin/mealplan ./cmd/mealplan
+	CGO_ENABLED=0 go build -o bin/homie ./cmd/homie
 
 test:
 	go test ./...
 	cd web && npm test
 
 run: build
-	MEALPLAN_COOKIE_SECURE=false ./bin/mealplan
+	HOMIE_COOKIE_SECURE=false ./bin/homie

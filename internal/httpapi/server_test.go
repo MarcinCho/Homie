@@ -170,7 +170,7 @@ func (c *client) do(method, path string, body any) *httptest.ResponseRecorder {
 	return rec
 }
 
-func (c *client) useCSRF() { c.csrf = c.cookies["mealplan_csrf"] }
+func (c *client) useCSRF() { c.csrf = c.cookies["homie_csrf"] }
 
 func decode(t *testing.T, rec *httptest.ResponseRecorder, v any) {
 	t.Helper()
@@ -245,7 +245,7 @@ func TestSessionCookieFlags(t *testing.T) {
 	for _, ck := range rec.Result().Cookies() {
 		flags[ck.Name] = ck
 	}
-	s, x := flags["mealplan_session"], flags["mealplan_csrf"]
+	s, x := flags["homie_session"], flags["homie_csrf"]
 	if s == nil || x == nil {
 		t.Fatalf("cookies: %v", flags)
 	}

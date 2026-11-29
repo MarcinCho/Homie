@@ -66,5 +66,5 @@ body:
     id: logs
     attributes:
       label: Logi
-      description: Np. `docker logs mealplan`. Usuń z nich dane wrażliwe (hasła, tokeny, linki zaproszeń).
+      description: Np. `docker logs homie`. Usuń z nich dane wrażliwe (hasła, tokeny, linki zaproszeń).
       render: shell

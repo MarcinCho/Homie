@@ -1,8 +1,9 @@
 # Minimalny przykład dla selfhost. Szczegóły: docs/quickstart.md
+# Dawniej (Mealplan) usługa i wolumen nazywały się mealplan / mealplan-data.
 services:
-  mealplan:
+  homie:
     build: .
-    image: mealplan:local
+    image: homie:local
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
@@ -11,12 +12,12 @@ services:
     ports:
       - "127.0.0.1:8080:8080"
     volumes:
-      - mealplan-data:/data
+      - homie-data:/data
     environment:
       # Adres nasłuchu wewnątrz kontenera (domyślnie :8080); przy zmianie popraw też mapowanie portów.
-      MEALPLAN_ADDR: ":8080"
+      HOMIE_ADDR: ":8080"
       # Tylko do lokalnego testu po zwykłym HTTP: usuń "# " z początku następnej linii. Za HTTPS (np. tailscale serve) zostaw ją zakomentowaną.
-      # MEALPLAN_COOKIE_SECURE: "false"
+      # HOMIE_COOKIE_SECURE: "false"
 
 volumes:
-  mealplan-data:
+  homie-data:

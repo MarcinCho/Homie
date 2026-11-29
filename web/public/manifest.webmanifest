@@ -1,7 +1,7 @@
 {
-  "name": "Mealplan",
-  "short_name": "Mealplan",
-  "description": "Plan posiłków na tydzień: przepisy, lista zakupów, spiżarnia i meal prep.",
+  "name": "Homie",
+  "short_name": "Homie",
+  "description": "platforma HomeOps: przepisy, plan tygodnia, lista zakupów, spiżarnia i meal prep.",
   "lang": "pl",
   "id": "/",
   "start_url": "/",

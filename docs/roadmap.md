@@ -1,5 +1,7 @@
 # Roadmapa
 
+> **Historyczna.** Ten dokument to stara roadmapa Mealplana, zachowana dla porządku. Obowiązuje plan platformy Homie (`PLATFORM_PLAN.md` w katalogu nadrzędnym nad repozytorium); punkty jedzeniowe z tej listy przeszły do jego „Starej kolejki jedzeniowej".
+
 Plan kolejnych prac nad Mealplanem. Kolejność to propozycja, a wielkości to szacunek: **S** to jeden wieczór, **M** kilka dni, **L** tydzień lub więcej. Każdy punkt przed budową dostaje krótki projekt do akceptacji, tak jak asystent produktów.
 
 ```mermaid

@@ -1,11 +1,11 @@
 ---
-name: mealplan-recipe-format
-description: Rewrite any recipe (pasted text, a link to a recipe web page, photo transcription, a recipe in another language, a messy blog dump) into the exact plain-text format that Mealplan's "Importuj → Tekst" parser reads cleanly, with calories and macros per portion (taken from the source, or calculated from the ingredients). Fetches the page itself when given a link. Use when the user wants to add, import, format or clean up a recipe for Mealplan / the meal plan.
+name: homie-recipe-format
+description: Rewrite any recipe (pasted text, a link to a recipe web page, photo transcription, a recipe in another language, a messy blog dump) into the exact plain-text format that Homie's "Importuj → Tekst" parser reads cleanly, with calories and macros per portion (taken from the source, or calculated from the ingredients). Fetches the page itself when given a link. Use when the user wants to add, import, format or clean up a recipe for Homie / the meal plan.
 ---
 
-# Format a recipe for Mealplan
+# Format a recipe for Homie
 
-Mealplan imports a recipe from pasted text with a deterministic parser (no AI in the app). It reads clean, regular text almost perfectly and guesses on messy text. Your job is to turn whatever the user gives you into the regular form, so the import needs no manual fixing.
+Homie imports a recipe from pasted text with a deterministic parser (no AI in the app). It reads clean, regular text almost perfectly and guesses on messy text. Your job is to turn whatever the user gives you into the regular form, so the import needs no manual fixing.
 
 The user pastes your result into **Przepisy → Importuj → Tekst → Analizuj**, checks the preview, and presses **Zapisz**.
 

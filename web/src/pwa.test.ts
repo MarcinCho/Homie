@@ -13,7 +13,7 @@ describe('installable app (PWA)', () => {
     expect(html).toContain('<link rel="manifest" href="/manifest.webmanifest" />')
     expect(html).toContain('<link rel="apple-touch-icon" href="/apple-touch-icon.png" />')
     expect(html).toContain('name="apple-mobile-web-app-capable" content="yes"')
-    expect(html).toContain('name="apple-mobile-web-app-title" content="Mealplan"')
+    expect(html).toContain('name="apple-mobile-web-app-title" content="Homie"')
   })
 
   it('lets the page reach under the iPhone home bar, which the shell pads with safe-area insets', () => {
@@ -21,14 +21,14 @@ describe('installable app (PWA)', () => {
   })
 
   it('opens standalone at the app root', () => {
-    expect(manifest.name).toBe('Mealplan')
+    expect(manifest.name).toBe('Homie')
     expect(manifest.display).toBe('standalone')
     expect(manifest.start_url).toBe('/')
     expect(manifest.scope).toBe('/')
   })
 
   it('starts on the default palette background, so the splash matches the first screen', () => {
-    const light = PALETTES.find((p) => p.id === 'mealplan')!.light.colors as Record<string, string>
+    const light = PALETTES.find((p) => p.id === 'homie')!.light.colors as Record<string, string>
     expect(manifest.background_color.toUpperCase()).toBe(light.background.toUpperCase())
   })
 

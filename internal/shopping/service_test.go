@@ -399,7 +399,7 @@ func TestMoveCheckedFailureReleasesOnlyFailedItem(t *testing.T) {
 }
 
 func TestMoveCheckedParallelAddsOnce(t *testing.T) {
-	if os.Getenv("MEALPLAN_TEST_DRIVER") != "postgres" {
+	if os.Getenv("HOMIE_TEST_DRIVER") != "postgres" {
 		t.Skip("parallel claim test needs Postgres")
 	}
 	f := newFx(t)

@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Homie — nowa nazwa platformy
+
+- Mealplan zostaje **Homie**, platformą HomeOps (zarządzanie domem jak projektem). Jedzenie to teraz moduł „Jedzenie" — funkcjonalnie bez zmian.
+- Zmienne środowiskowe mają prefix `HOMIE_` (`HOMIE_MODE`, `HOMIE_ADDR`, `HOMIE_DB_DRIVER`, `HOMIE_DB_DSN`, `HOMIE_COOKIE_SECURE`, `HOMIE_SESSION_IDLE`, `HOMIE_SESSION_MAX`, a także `HOMIE_TRUSTED_PROXIES` i `HOMIE_SECRET_KEY`) — bez warstwy kompatybilności, stare nazwy `MEALPLAN_*` przestały działać.
+- Binarka to `homie` (`cmd/homie`, `bin/homie`, `make run` uruchamia `./bin/homie`), obraz Dockera i kontener w przykładach to `homie`, wolumen `homie-data`.
+- Ciastka: `homie_session` i `homie_csrf` (dawniej `mealplan_session` / `mealplan_csrf` — istniejące sesje wygasają po aktualizacji). Klucze przeglądarki: `homie.locale`, `homie.theme` (dawniej `mealplan.*` — wybór języka i motywu ustaw się ponownie).
+- Nazwa pliku bazy (`mealplan.db`) i moduł Go (`mealplan/...`) zostają bez zmian: dane istniejących instalacji przechodzą bezstratnie, a decyzja o zmianie nazwy repozytorium jest odroczona.
+- Przebranding interfejsu i dokumentacji: tytuł strony, manifest PWA, logo (nowy znak słowny „homie"), ikony, README i dokumentacja.
+
+### Nowa nawigacja
+
+- Shell ma cztery sekcje: **Dziś** (strona główna), **Jedzenie** (Przepisy, Plan, Zakupy, Spiżarnia, Meal prep, Produkty — razem w jednym menu), **Domownicy** i **Konto**.
+- Na telefonie dolna nawigacja pokazuje te cztery sekcje, a „Jedzenie" otwiera menu modułów nad zakładkami; na komputerze te same sekcje są w górnym pasku.
+- Produkty wyszły z menu konta do sekcji Jedzenie; w menu konta zostały kolory, motyw, Ustawienia gospodarstwa i wylogowanie. Miejsce na kolejne moduły (Dokumenty, Zadania, Płatności, Kalendarz) pojawi się z nimi samymi.
+
 ### Aplikacja na telefonie (PWA)
 
 - Stronę można dodać do ekranu początkowego na iPhonie i Androidzie: manifest, ikony (także `apple-touch-icon` dla iOS i ikona maskable) i tryb bez paska adresu.

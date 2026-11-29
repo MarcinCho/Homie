@@ -32,17 +32,17 @@ describe('themeName', () => {
 
 describe('parseChoice', () => {
   it('falls back to the OS preference when nothing is stored', () => {
-    expect(parseChoice(null, true)).toEqual({ palette: 'mealplan', mode: 'dark' })
-    expect(parseChoice(null, false)).toEqual({ palette: 'mealplan', mode: 'light' })
+    expect(parseChoice(null, true)).toEqual({ palette: 'homie', mode: 'dark' })
+    expect(parseChoice(null, false)).toEqual({ palette: 'homie', mode: 'light' })
   })
   it('reads a stored choice', () => {
     expect(parseChoice('{"palette":"navy","mode":"dark"}', false)).toEqual({ palette: 'navy', mode: 'dark' })
   })
   it('ignores garbage, unknown palettes and wrong types', () => {
-    expect(parseChoice('not json', false)).toEqual({ palette: 'mealplan', mode: 'light' })
-    expect(parseChoice('{"palette":"neon","mode":"dark"}', false)).toEqual({ palette: 'mealplan', mode: 'dark' })
-    expect(parseChoice('{"palette":42,"mode":"sepia"}', true)).toEqual({ palette: 'mealplan', mode: 'dark' })
-    expect(parseChoice('null', false)).toEqual({ palette: 'mealplan', mode: 'light' })
+    expect(parseChoice('not json', false)).toEqual({ palette: 'homie', mode: 'light' })
+    expect(parseChoice('{"palette":"neon","mode":"dark"}', false)).toEqual({ palette: 'homie', mode: 'dark' })
+    expect(parseChoice('{"palette":42,"mode":"sepia"}', true)).toEqual({ palette: 'homie', mode: 'dark' })
+    expect(parseChoice('null', false)).toEqual({ palette: 'homie', mode: 'light' })
   })
 })
 
@@ -61,7 +61,7 @@ describe('storage', () => {
       },
     })
     expect(() => saveChoice({ palette: 'plum', mode: 'light' })).not.toThrow()
-    expect(loadChoice().palette).toBe('mealplan')
+    expect(loadChoice().palette).toBe('homie')
   })
 })
 
@@ -74,10 +74,10 @@ describe('palettes', () => {
     }
   })
 
-  it('has the Mealplan brand palette first and as default', () => {
-    expect(PALETTES[0].id).toBe('mealplan')
-    expect(DEFAULT_PALETTE).toBe('mealplan')
-    const c = VUETIFY_THEMES['mealplan-light'].colors as Record<string, string>
+  it('has the Homie brand palette first and as default', () => {
+    expect(PALETTES[0].id).toBe('homie')
+    expect(DEFAULT_PALETTE).toBe('homie')
+    const c = VUETIFY_THEMES['homie-light'].colors as Record<string, string>
     expect(c.primary).toBe('#4F6B3F')
     expect(c.accent).toBe('#7B9A68')
     expect(c.background).toBe('#F8F9F7')
@@ -141,8 +141,8 @@ describe('palettes', () => {
     expect((VUETIFY_THEMES.dark.colors as Record<string, string>)['surface-variant']).not.toBe('#c8c8c8')
   })
 
-  it('keeps the Mealplan note header dark green', () => {
-    expect((VUETIFY_THEMES['mealplan-light'].colors as Record<string, string>).note).toBe('#233831')
+  it('keeps the Homie note header dark green', () => {
+    expect((VUETIFY_THEMES['homie-light'].colors as Record<string, string>).note).toBe('#233831')
   })
 
   it('keeps notebook text readable (WCAG AA)', () => {
@@ -175,8 +175,8 @@ describe('palettes', () => {
     }
   })
 
-  it('offers the Mealplan brand palette first and four others, each with swatches for the picker', () => {
-    expect(PALETTES.map((p) => p.id)).toEqual(['mealplan', 'classic', 'plum', 'earth', 'navy'])
+  it('offers the Homie brand palette first and four others, each with swatches for the picker', () => {
+    expect(PALETTES.map((p) => p.id)).toEqual(['homie', 'classic', 'plum', 'earth', 'navy'])
     for (const p of PALETTES) expect(p.swatch).toHaveLength(4)
   })
 })

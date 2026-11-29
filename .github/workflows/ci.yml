@@ -17,15 +17,15 @@ jobs:
       postgres:
         image: postgres:18-alpine
         env:
-          POSTGRES_PASSWORD: mealplan
-          POSTGRES_DB: mealplan
+          POSTGRES_PASSWORD: homie
+          POSTGRES_DB: homie
         ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      MEALPLAN_TEST_DRIVER: ${{ matrix.db }}
-      MEALPLAN_TEST_DSN: postgres://postgres:mealplan@localhost:5432/mealplan?sslmode=disable
+      HOMIE_TEST_DRIVER: ${{ matrix.db }}
+      HOMIE_TEST_DSN: postgres://postgres:homie@localhost:5432/homie?sslmode=disable
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v7
@@ -65,4 +65,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t mealplan:ci .
+      - run: docker build -t homie:ci .

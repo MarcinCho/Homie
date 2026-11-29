@@ -14,7 +14,9 @@ const Stub = defineComponent({ render: () => null })
 // Vuetify layout components need a v-app around them.
 const Shell = defineComponent({ render: () => h(VApp, () => h(AppShell)) })
 
-const NAV = [t.navToday, t.navPlan, t.navPrep, t.navRecipes, t.navPantry, t.navShopping]
+// Four top-level sections; „Jedzenie" is a button that opens the menu with the food modules.
+const SECTIONS = [t.navToday, t.navFood, t.navMembers, t.account]
+const FOOD = [t.navRecipes, t.navPlan, t.navShopping, t.navPantry, t.navPrep, t.navProducts]
 
 afterEach(() => {
   document.body.innerHTML = ''
@@ -36,7 +38,13 @@ async function mountShell(path: string, width: number, householdName = 'Dom') {
 }
 
 const navs = () => document.querySelectorAll<HTMLElement>(`nav[aria-label="${t.navMain}"]`)
-const texts = (nav: Element) => [...nav.querySelectorAll('a')].map((a) => a.textContent?.trim())
+// The bar mixes links (Dziś, Domownicy, Konto) with the food menu button.
+const entries = (nav: Element) => [...nav.querySelectorAll('a, button')].map((a) => a.textContent?.trim())
+const foodToggle = () => [...document.querySelectorAll<HTMLButtonElement>('nav button')].find((b) => b.textContent?.trim() === t.navFood)!
+const openFoodMenu = async () => {
+  foodToggle().click()
+  for (let i = 0; i < 3; i++) await flush()
+}
 
 async function openAccountMenu() {
   document.querySelector<HTMLButtonElement>(`button[title="${t.account}"]`)!.click()
@@ -44,28 +52,49 @@ async function openAccountMenu() {
 }
 
 describe('AppShell', () => {
-  it('shows six text links in the top bar on desktop', async () => {
+  it('shows the four sections in the top bar on desktop', async () => {
     await mountShell('/', 1440)
     expect(navs()).toHaveLength(1)
-    expect(texts(navs()[0])).toEqual(NAV)
+    expect(entries(navs()[0])).toEqual(SECTIONS)
     expect(document.querySelector('.v-navigation-drawer')).toBeNull()
   })
 
-  it('shows six tabs at the bottom on a phone', async () => {
+  it.each([1440, 390])('opens the food menu with the six food modules at %i px', async (width) => {
+    const router = await mountShell('/', width)
+    await openFoodMenu()
+    const menu = document.querySelector('.v-overlay--active .v-list')
+    expect(menu).not.toBeNull()
+    expect([...menu!.querySelectorAll('.v-list-item')].map((i) => i.textContent?.trim())).toEqual(FOOD)
+    // Choosing a module navigates and closes the menu.
+    ;[...menu!.querySelectorAll<HTMLElement>('.v-list-item')].find((i) => i.textContent?.includes(t.navPlan))!.click()
+    for (let i = 0; i < 4; i++) await flush()
+    expect(router.currentRoute.value.name).toBe('plan')
+    expect(document.querySelector('.v-overlay--active .v-list')).toBeNull()
+  })
+
+  it('shows four tabs at the bottom on a phone', async () => {
     await mountShell('/', 390)
     expect(navs()).toHaveLength(1)
     expect(navs()[0].closest('.v-bottom-navigation')).not.toBeNull()
-    expect(texts(navs()[0])).toEqual(NAV)
+    expect(entries(navs()[0])).toEqual(SECTIONS)
   })
 
-  it.each([1440, 390])('marks the active link with aria-current at %i px', async (width) => {
-    for (const [path, title] of [['/plan', t.navPlan], ['/', t.navToday], ['/recipes', t.navRecipes]]) {
-      document.body.innerHTML = ''
-      await mountShell(path, width)
-      const active = document.querySelectorAll('a[aria-current="page"]')
-      expect(active).toHaveLength(1)
-      expect(active[0].textContent?.trim()).toBe(title)
-    }
+  it.each([1440, 390])('marks Dziś active only for an exact match at %i px', async (width) => {
+    await mountShell('/plan', width)
+    expect(document.querySelectorAll('a[aria-current="page"]')).toHaveLength(0)
+    const toggle = foodToggle()
+    expect(toggle.classList.contains('on')).toBe(true)
+    await mountShell('/', width)
+    const active = document.querySelectorAll('a[aria-current="page"]')
+    expect(active).toHaveLength(1)
+    expect(active[0].textContent?.trim()).toBe(t.navToday)
+  })
+
+  it('marks the Domownicy section active on its page', async () => {
+    await mountShell('/members', 1440)
+    const active = document.querySelectorAll('a[aria-current="page"]')
+    expect(active).toHaveLength(1)
+    expect(active[0].textContent?.trim()).toBe(t.navMembers)
   })
 
   it('shows the household name in the bar on wide screens', async () => {

@@ -53,7 +53,7 @@ func TestOpenRouterRequestShape(t *testing.T) {
 	if out != `{"ok":true}` {
 		t.Fatalf("content = %q", out)
 	}
-	if method != http.MethodPost || auth != "Bearer "+testKey || title != "Mealplan" || referer == "" || !strings.HasPrefix(ctype, "application/json") {
+	if method != http.MethodPost || auth != "Bearer "+testKey || title != "Homie" || referer == "" || !strings.HasPrefix(ctype, "application/json") {
 		t.Fatalf("method %q auth %q title %q referer %q content-type %q", method, auth, title, referer, ctype)
 	}
 	if got.Model != "vendor/model-1" || got.Temperature == nil || *got.Temperature != 0 {

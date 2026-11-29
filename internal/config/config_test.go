@@ -24,13 +24,13 @@ func TestLoadDefaults(t *testing.T) {
 
 func TestLoadOverrides(t *testing.T) {
 	c, err := Load(env(map[string]string{
-		"MEALPLAN_MODE":          "hosted",
-		"MEALPLAN_ADDR":          "127.0.0.1:9000",
-		"MEALPLAN_DB_DRIVER":     "postgres",
-		"MEALPLAN_DB_DSN":        "postgres://x",
-		"MEALPLAN_COOKIE_SECURE": "false",
-		"MEALPLAN_SESSION_IDLE":  "1h",
-		"MEALPLAN_SESSION_MAX":   "24h",
+		"HOMIE_MODE":          "hosted",
+		"HOMIE_ADDR":          "127.0.0.1:9000",
+		"HOMIE_DB_DRIVER":     "postgres",
+		"HOMIE_DB_DSN":        "postgres://x",
+		"HOMIE_COOKIE_SECURE": "false",
+		"HOMIE_SESSION_IDLE":  "1h",
+		"HOMIE_SESSION_MAX":   "24h",
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -43,13 +43,13 @@ func TestLoadOverrides(t *testing.T) {
 
 func TestLoadRejectsInvalid(t *testing.T) {
 	cases := map[string]map[string]string{
-		"mode":           {"MEALPLAN_MODE": "cloud"},
-		"driver":         {"MEALPLAN_DB_DRIVER": "mysql"},
-		"bool":           {"MEALPLAN_COOKIE_SECURE": "maybe"},
-		"duration":       {"MEALPLAN_SESSION_IDLE": "soon"},
-		"max below idle": {"MEALPLAN_SESSION_IDLE": "48h", "MEALPLAN_SESSION_MAX": "24h"},
-		"bad proxy":      {"MEALPLAN_TRUSTED_PROXIES": "10.0.0.1,not-an-ip"},
-		"bad cidr":       {"MEALPLAN_TRUSTED_PROXIES": "10.0.0.1/99"},
+		"mode":           {"HOMIE_MODE": "cloud"},
+		"driver":         {"HOMIE_DB_DRIVER": "mysql"},
+		"bool":           {"HOMIE_COOKIE_SECURE": "maybe"},
+		"duration":       {"HOMIE_SESSION_IDLE": "soon"},
+		"max below idle": {"HOMIE_SESSION_IDLE": "48h", "HOMIE_SESSION_MAX": "24h"},
+		"bad proxy":      {"HOMIE_TRUSTED_PROXIES": "10.0.0.1,not-an-ip"},
+		"bad cidr":       {"HOMIE_TRUSTED_PROXIES": "10.0.0.1/99"},
 	}
 	for name, m := range cases {
 		if _, err := Load(env(m)); err == nil {
@@ -60,8 +60,8 @@ func TestLoadRejectsInvalid(t *testing.T) {
 
 func TestLoadTrustedProxiesAndSecretKey(t *testing.T) {
 	c, err := Load(env(map[string]string{
-		"MEALPLAN_TRUSTED_PROXIES": "10.0.0.0/8, 127.0.0.1",
-		"MEALPLAN_SECRET_KEY":      "super-secret-passphrase",
+		"HOMIE_TRUSTED_PROXIES": "10.0.0.0/8, 127.0.0.1",
+		"HOMIE_SECRET_KEY":      "super-secret-passphrase",
 	}))
 	if err != nil {
 		t.Fatal(err)

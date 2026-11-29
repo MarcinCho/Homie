@@ -79,8 +79,8 @@ router.beforeEach(async (to) => {
 router.onError((err, to) => {
   if (!isStaleChunk(err)) return
   try {
-    if (sessionStorage.getItem('mealplan.reloaded') === to.fullPath) return
-    sessionStorage.setItem('mealplan.reloaded', to.fullPath)
+    if (sessionStorage.getItem('homie.reloaded') === to.fullPath) return
+    sessionStorage.setItem('homie.reloaded', to.fullPath)
   } catch {
     // storage blocked: reload anyway
   }
@@ -89,7 +89,7 @@ router.onError((err, to) => {
 
 router.afterEach(() => {
   try {
-    sessionStorage.removeItem('mealplan.reloaded')
+    sessionStorage.removeItem('homie.reloaded')
   } catch {
     // ignore
   }

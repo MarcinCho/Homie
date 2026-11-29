@@ -2,7 +2,7 @@ import { en as plural } from '../plural'
 import type { Messages } from './pl'
 
 export const en: Messages = {
-  appName: 'Mealplan',
+  appName: 'Homie',
   login: 'Login',
   password: 'Password',
   loginHint: 'Lowercase letters a-z, digits and . _ - (3 to 64 characters)',
@@ -20,6 +20,7 @@ export const en: Messages = {
   inviteTitle: 'Join the household',
   inviteInvalid: 'This invitation is invalid, already used or expired.',
   navToday: 'Today',
+  navFood: 'Food',
   today: 'Today',
   planDayColumn: 'Day',
   navPlan: 'Plan',
@@ -41,7 +42,7 @@ export const en: Messages = {
   revoke: 'Revoke',
   theme: 'Change theme',
   palette: 'Colours',
-  paletteNames: { mealplan: 'Mealplan', classic: 'Classic', plum: 'Plum', earth: 'Earth', navy: 'Navy' },
+  paletteNames: { homie: 'Homie', classic: 'Classic', plum: 'Plum', earth: 'Earth', navy: 'Navy' },
   navRecipes: 'Recipes',
   navShopping: 'Shopping',
   recipes: 'Recipes',
@@ -209,7 +210,7 @@ export const en: Messages = {
   ingredientNotePlaceholder: 'e.g. can be replaced with Greek yoghurt',
   skillTitle: 'Using Claude?',
   skillText:
-    'Download the “mealplan-recipe-format” skill. Claude turns any recipe (text, a web page link, a recipe in another language) into the format you paste on the Text tab. The skill writes recipes in Polish.',
+    'Download the “homie-recipe-format” skill. Claude turns any recipe (text, a web page link, a recipe in another language) into the format you paste on the Text tab. The skill writes recipes in Polish.',
   navProducts: 'Products',
   products: 'Products',
   accountTitle: 'Account',
@@ -347,7 +348,7 @@ export const en: Messages = {
   moveToPantry: 'Move bought items to the pantry',
   skillDownload: 'Download SKILL.md',
   skillInstall:
-    'Save the file in a mealplan-recipe-format folder in your Claude skills directory, e.g. ~/.claude/skills/mealplan-recipe-format/SKILL.md.',
+    'Save the file in a homie-recipe-format folder in your Claude skills directory, e.g. ~/.claude/skills/homie-recipe-format/SKILL.md.',
   language: 'Language',
   slotNames: { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack' },
   slotOn: { breakfast: 'breakfast', lunch: 'lunch', dinner: 'dinner', snack: 'a snack' },
@@ -411,7 +412,7 @@ export const en: Messages = {
     assistant_unavailable: 'OpenRouter is not responding. Try later.',
     assistant_not_configured: 'The assistant has no API key',
     cookie_not_stored:
-      'The browser did not store the session. If you open the app over plain HTTP, set MEALPLAN_COOKIE_SECURE=false or use HTTPS (e.g. tailscale serve).',
+      'The browser did not store the session. If you open the app over plain HTTP, set HOMIE_COOKIE_SECURE=false or use HTTPS (e.g. tailscale serve).',
   },
   productErrors: {
     in_use: 'This product is used in members’ food logs, so it cannot be deleted.',

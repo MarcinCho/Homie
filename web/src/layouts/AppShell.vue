@@ -17,16 +17,33 @@ const router = useRouter()
 const route = useRoute()
 // The account menu stays open while picking colours, but closes once one of its links opens a page.
 const menuOpen = ref(false)
-watch(() => route.fullPath, () => (menuOpen.value = false))
+const foodMenuOpen = ref(false)
+watch(() => route.fullPath, () => {
+  menuOpen.value = false
+  foodMenuOpen.value = false
+})
 
-const items = [
-  { title: t.navToday, icon: 'mdi-home-variant-outline', active: 'mdi-home-variant', to: { name: 'home' } },
-  { title: t.navPlan, icon: 'mdi-calendar-week-outline', active: 'mdi-calendar-week', to: { name: 'plan' } },
-  { title: t.navPrep, icon: 'mdi-pot-steam-outline', active: 'mdi-pot-steam', to: { name: 'prep' } },
-  { title: t.navRecipes, icon: 'mdi-book-open-variant-outline', active: 'mdi-book-open-variant', to: { name: 'recipes' } },
-  { title: t.navPantry, icon: 'mdi-fridge-outline', active: 'mdi-fridge', to: { name: 'pantry' } },
-  { title: t.navShopping, icon: 'mdi-cart-outline', active: 'mdi-cart', to: { name: 'shopping' } },
+// Moduł „Jedzenie": wszystkie istniejące ekrany jedzeniowe. Nowe moduły platformy (Dokumenty,
+// Zadania, Płatności, Kalendarz) dojdą jako kolejne sekcje, gdy powstaną — bez martwych linków.
+const foodItems = [
+  { title: t.navRecipes, icon: 'mdi-book-open-variant-outline', to: { name: 'recipes' } },
+  { title: t.navPlan, icon: 'mdi-calendar-week-outline', to: { name: 'plan' } },
+  { title: t.navShopping, icon: 'mdi-cart-outline', to: { name: 'shopping' } },
+  { title: t.navPantry, icon: 'mdi-fridge-outline', to: { name: 'pantry' } },
+  { title: t.navPrep, icon: 'mdi-pot-steam-outline', to: { name: 'prep' } },
+  { title: t.navProducts, icon: 'mdi-food-apple-outline', to: { name: 'products' } },
 ]
+
+// Widoki szczegółów (przepis, edycja, import, produkty) również podświetlają sekcję Jedzenie.
+const inFood = computed(() => {
+  const name = route.name as string | undefined
+  if (!name) return false
+  return name.startsWith('recipe') || name.startsWith('product') || ['plan', 'shopping', 'pantry', 'prep'].includes(name)
+})
+
+const home = { title: t.navToday, icon: 'mdi-home-variant-outline', active: 'mdi-home-variant', to: { name: 'home' } }
+const members = { title: t.navMembers, icon: 'mdi-account-group-outline', active: 'mdi-account-group', to: { name: 'members' } }
+const account = { title: t.account, icon: 'mdi-account-circle-outline', active: 'mdi-account-circle', to: { name: 'account' } }
 
 // The full name goes in the title attribute; the bar only truncates it visually.
 const householdName = computed(() => session.me?.household.name ?? '')
@@ -63,14 +80,50 @@ async function logout() {
     <div class="bar-inner">
       <BrandLogo :icon="!mdAndUp" :height="28" class="brand" />
       <nav v-if="mdAndUp" :aria-label="t.navMain" class="top-nav">
-        <router-link v-for="i in items" :key="i.title" v-slot="{ href, navigate, isActive, isExactActive }" :to="i.to" custom>
+        <router-link v-slot="{ href, navigate, isExactActive }" :to="home.to" custom>
           <a
             :href="href"
             class="nav-link"
-            :class="{ on: i.to.name === 'home' ? isExactActive : isActive }"
-            :aria-current="(i.to.name === 'home' ? isExactActive : isActive) ? 'page' : undefined"
+            :class="{ on: isExactActive }"
+            :aria-current="isExactActive ? 'page' : undefined"
             @click="navigate"
-          >{{ i.title }}</a>
+          >{{ home.title }}</a>
+        </router-link>
+        <v-menu v-model="foodMenuOpen" location="bottom">
+          <template #activator="{ props }">
+            <button
+              v-bind="props"
+              type="button"
+              class="nav-link food-toggle"
+              :class="{ on: inFood }"
+              aria-haspopup="menu"
+              :aria-expanded="foodMenuOpen"
+            >
+              {{ t.navFood }}
+              <v-icon icon="mdi-chevron-down" size="18" />
+            </button>
+          </template>
+          <v-list min-width="230" :aria-label="t.navFood" class="pa-2">
+            <v-list-item v-for="i in foodItems" :key="i.title" :prepend-icon="i.icon" :title="i.title" :to="i.to" />
+          </v-list>
+        </v-menu>
+        <router-link v-slot="{ href, navigate, isActive }" :to="members.to" custom>
+          <a
+            :href="href"
+            class="nav-link"
+            :class="{ on: isActive }"
+            :aria-current="isActive ? 'page' : undefined"
+            @click="navigate"
+          >{{ members.title }}</a>
+        </router-link>
+        <router-link v-slot="{ href, navigate, isActive }" :to="account.to" custom>
+          <a
+            :href="href"
+            class="nav-link"
+            :class="{ on: isActive }"
+            :aria-current="isActive ? 'page' : undefined"
+            @click="navigate"
+          >{{ account.title }}</a>
         </router-link>
       </nav>
       <v-spacer />
@@ -99,10 +152,7 @@ async function logout() {
           </v-list-item>
           <v-divider class="my-2" />
           <v-list-item prepend-icon="mdi-theme-light-dark" :title="t.theme" @click="toggleTheme" />
-          <v-list-item prepend-icon="mdi-account-cog-outline" :title="t.accountTitle" :to="{ name: 'account' }" />
-          <v-list-item prepend-icon="mdi-food-apple-outline" :title="t.navProducts" :to="{ name: 'products' }" />
           <v-list-item prepend-icon="mdi-home-edit-outline" :title="t.householdSettings" :to="{ name: 'household' }" />
-          <v-list-item prepend-icon="mdi-account-group-outline" :title="t.navMembers" :to="{ name: 'members' }" />
           <v-list-item prepend-icon="mdi-logout" :title="t.signOut" @click="logout" />
         </v-list>
       </v-menu>
@@ -118,16 +168,58 @@ async function logout() {
   </v-main>
 
   <v-bottom-navigation v-if="!mdAndUp" tag="nav" :aria-label="t.navMain" grow class="bottom-nav" height="72">
-    <router-link v-for="i in items" :key="i.title" v-slot="{ href, navigate, isActive, isExactActive }" :to="i.to" custom>
+    <router-link v-slot="{ href, navigate, isExactActive }" :to="home.to" custom>
       <a
         :href="href"
         class="nav-item"
-        :class="{ on: i.to.name === 'home' ? isExactActive : isActive }"
-        :aria-current="(i.to.name === 'home' ? isExactActive : isActive) ? 'page' : undefined"
+        :class="{ on: isExactActive }"
+        :aria-current="isExactActive ? 'page' : undefined"
         @click="navigate"
       >
-        <v-icon :icon="(i.to.name === 'home' ? isExactActive : isActive) ? i.active : i.icon" />
-        {{ i.title }}
+        <v-icon :icon="isExactActive ? home.active : home.icon" />
+        {{ home.title }}
+      </a>
+    </router-link>
+    <v-menu v-model="foodMenuOpen" location="top">
+      <template #activator="{ props }">
+        <button
+          v-bind="props"
+          type="button"
+          class="nav-item"
+          :class="{ on: inFood }"
+          aria-haspopup="menu"
+          :aria-expanded="foodMenuOpen"
+        >
+          <v-icon icon="mdi-silverware-fork-knife" />
+          {{ t.navFood }}
+        </button>
+      </template>
+      <v-list min-width="230" :aria-label="t.navFood" class="pa-2">
+        <v-list-item v-for="i in foodItems" :key="i.title" :prepend-icon="i.icon" :title="i.title" :to="i.to" />
+      </v-list>
+    </v-menu>
+    <router-link v-slot="{ href, navigate, isActive }" :to="members.to" custom>
+      <a
+        :href="href"
+        class="nav-item"
+        :class="{ on: isActive }"
+        :aria-current="isActive ? 'page' : undefined"
+        @click="navigate"
+      >
+        <v-icon :icon="isActive ? members.active : members.icon" />
+        {{ members.title }}
+      </a>
+    </router-link>
+    <router-link v-slot="{ href, navigate, isActive }" :to="account.to" custom>
+      <a
+        :href="href"
+        class="nav-item"
+        :class="{ on: isActive }"
+        :aria-current="isActive ? 'page' : undefined"
+        @click="navigate"
+      >
+        <v-icon :icon="isActive ? account.active : account.icon" />
+        {{ account.title }}
       </a>
     </router-link>
   </v-bottom-navigation>
@@ -166,6 +258,8 @@ async function logout() {
   padding: 8px 14px; border-radius: var(--mp-radius-control); font-size: 16px; font-weight: 500;
   text-decoration: none; color: rgb(var(--v-theme-on-surface));
 }
+/* Sekcja z menu (Jedzenie) to przycisk, nie link — zerujemy domyślny wygląd przycisku. */
+button.nav-link { background: none; border: 0; font: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 2px; }
 .nav-link:hover { background: rgba(var(--v-theme-on-surface), 0.06); }
 .nav-link.on { background: rgb(var(--v-theme-surface-variant)); font-weight: 700; }
 .household-name { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -186,6 +280,7 @@ async function logout() {
   margin: 8px 2px; border-radius: var(--mp-radius-control); font-size: 11px; font-weight: 500;
   text-decoration: none; color: rgba(var(--v-theme-on-surface), 0.7);
 }
+button.nav-item { background: none; border: 0; font: inherit; cursor: pointer; }
 .nav-item.on { background: rgb(var(--v-theme-surface-variant)); color: rgb(var(--v-theme-on-surface)); font-weight: 700; }
 .page-enter-active, .page-leave-active { transition: opacity 0.15s ease, transform 0.15s ease; }
 .page-enter-from { opacity: 0; transform: translateY(6px); }

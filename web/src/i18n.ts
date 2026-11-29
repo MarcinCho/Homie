@@ -7,7 +7,7 @@ export const LOCALES: { value: Locale; title: string }[] = [
   { value: 'en', title: 'English' },
 ]
 
-const KEY = 'mealplan.locale'
+const KEY = 'homie.locale'
 
 function stored(): Locale {
   try {

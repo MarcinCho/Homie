@@ -15,9 +15,9 @@ Potrzebujesz Go 1.26, Node 22 i `make`. Jeśli nie chcesz instalować Go lokalni
 | Polecenie | Co robi |
 |---|---|
 | `make web` | `npm ci` i `npm run build` w `web/` (buduje interfejs do `web/dist`) |
-| `make build` | `make web`, potem binarka `bin/mealplan` (`CGO_ENABLED=0`) |
+| `make build` | `make web`, potem binarka `bin/homie` (`CGO_ENABLED=0`) |
 | `make test` | `go test ./...` i `npm test` w `web/` |
-| `make run` | `make build` i uruchomienie z `MEALPLAN_COOKIE_SECURE=false` |
+| `make run` | `make build` i uruchomienie z `HOMIE_COOKIE_SECURE=false` |
 
 Pułapka: interfejs jest osadzany w binarce z `web/dist`, a katalog ten jest w `.gitignore` (poza `web/dist/.gitkeep`). `web/embed.go` osadza ten katalog (`//go:embed all:dist`), więc musi istnieć. Jeśli kompilacja zgłasza brak plików do osadzenia, a nie chcesz budować interfejsu, wykonaj `mkdir -p web/dist && touch web/dist/.gitkeep`. Binarka zbudowana samym `go build` bez `npm run build` ma pusty interfejs.
 
@@ -30,8 +30,8 @@ Tak samo jak w CI (`.github/workflows/ci.yml`):
 go test ./... -race
 
 # Go na Postgresie (wystarczy pusta baza, każdy test tworzy własny schemat)
-MEALPLAN_TEST_DRIVER=postgres \
-MEALPLAN_TEST_DSN='postgres://user:pass@localhost:5432/db?sslmode=disable' \
+HOMIE_TEST_DRIVER=postgres \
+HOMIE_TEST_DSN='postgres://user:pass@localhost:5432/db?sslmode=disable' \
 go test ./... -race
 
 # Frontend

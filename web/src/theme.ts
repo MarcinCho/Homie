@@ -1,6 +1,6 @@
 import type { ThemeDefinition } from 'vuetify'
 
-export type PaletteId = 'mealplan' | 'classic' | 'plum' | 'earth' | 'navy'
+export type PaletteId = 'homie' | 'classic' | 'plum' | 'earth' | 'navy'
 export type Mode = 'light' | 'dark'
 export interface Choice {
   palette: PaletteId
@@ -17,7 +17,7 @@ export interface Palette {
 export const FONT_TEXT = "'Red Hat Text', ui-sans-serif, system-ui, sans-serif"
 export const FONT_DISPLAY = "'Red Hat Display', 'Red Hat Text', ui-sans-serif, sans-serif"
 
-const STORAGE_KEY = 'mealplan.theme'
+const STORAGE_KEY = 'homie.theme'
 
 const statusLight = { error: '#B3261E', info: '#1565C0', success: '#2E7D32', warning: '#9A5B00' }
 const statusDark = { error: '#F2B8B5', info: '#90CAF9', success: '#A5D6A7', warning: '#FFCC80' }
@@ -45,12 +45,12 @@ function define(dark: boolean, colors: Record<string, string>): ThemeDefinition 
 }
 
 // `bar` is the app bar color (own theme color so each palette can brand it).
-export const DEFAULT_PALETTE: PaletteId = 'mealplan'
+export const DEFAULT_PALETTE: PaletteId = 'homie'
 
 // `accent` is for decorative highlights (icons, progress bars), never for text.
 export const PALETTES: Palette[] = [
   {
-    id: 'mealplan',
+    id: 'homie',
     swatch: ['#233831', '#7B9A68', '#9EBA8D', '#EEF4EC'],
     light: define(false, {
       background: '#F8F9F7', surface: '#FFFFFF', 'surface-variant': '#EEF4EC',

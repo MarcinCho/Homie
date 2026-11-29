@@ -119,7 +119,7 @@ func (c *openRouter) Complete(ctx context.Context, key, model, system, user stri
 	hr.Header.Set("Authorization", "Bearer "+key)
 	hr.Header.Set("Content-Type", "application/json")
 	hr.Header.Set("HTTP-Referer", referer)
-	hr.Header.Set("X-Title", "Mealplan")
+	hr.Header.Set("X-Title", "Homie")
 	res, err := c.hc.Do(hr)
 	if err != nil {
 		// *url.Error names the method and URL only; the key travels in a header.

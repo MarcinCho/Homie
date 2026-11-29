@@ -1,6 +1,6 @@
 # Ikony aplikacji (PWA)
 
-`app-icon-full.svg` to źródło ikon ekranu początkowego: logo Mealplan na pełnym, kwadratowym tle
+`app-icon-full.svg` to źródło ikon ekranu początkowego: logo Homie na pełnym, kwadratowym tle
 (iOS i Android same nadają kształt, więc ikona nie może mieć przezroczystych rogów).
 `public/favicon-light.svg` (z zaokrągleniami) jest źródłem ikon „any".
 

@@ -12,8 +12,9 @@ import (
 )
 
 const (
-	sessionCookie = "mealplan_session"
-	csrfCookie    = "mealplan_csrf"
+	// Nazwy ciastek mają prefix homie (dawniej mealplan_): stare sesje wygasają po zmianie, to zamierzone.
+	sessionCookie = "homie_session"
+	csrfCookie    = "homie_csrf"
 	csrfHeader    = "X-CSRF-Token"
 )
 

@@ -1,8 +1,8 @@
 openapi: 3.0.3
 info:
-  title: Mealplan API
+  title: Homie API
   version: 0.1.0
-  description: REST API of Mealplan. All responses are JSON; errors use the Error schema.
+  description: REST API of Homie (the app used to be called Mealplan). All responses are JSON; errors use the Error schema.
 servers:
   - url: /
 paths:
@@ -1202,7 +1202,7 @@ paths:
         "502": { $ref: "#/components/responses/BadGateway" }
 components:
   securitySchemes:
-    session: { type: apiKey, in: cookie, name: mealplan_session }
+    session: { type: apiKey, in: cookie, name: homie_session }
     csrf: { type: apiKey, in: header, name: X-CSRF-Token }
   responses:
     Error:

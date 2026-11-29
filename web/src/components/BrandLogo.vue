@@ -2,10 +2,10 @@
 import { computed } from 'vue'
 import { useTheme } from 'vuetify'
 import { logoVariantFor } from '../brand'
-import lightWordmark from '../assets/brand/mealplan-light.svg'
-import darkWordmark from '../assets/brand/mealplan-dark.svg'
-import lightIcon from '../assets/brand/mealplan-light-favi.svg'
-import darkIcon from '../assets/brand/mealplan-dark-favi.svg'
+import lightWordmark from '../assets/brand/homie-light.svg'
+import darkWordmark from '../assets/brand/homie-dark.svg'
+import lightIcon from '../assets/brand/homie-light-favi.svg'
+import darkIcon from '../assets/brand/homie-dark-favi.svg'
 
 // `background` is the hex the logo sits on (default: the page background); the variant with readable text is picked from it.
 const props = withDefaults(defineProps<{ background?: string; icon?: boolean; height?: number }>(), { background: undefined, icon: false, height: 28 })
@@ -19,7 +19,7 @@ const src = computed(() => {
 </script>
 
 <template>
-  <img :src="src" alt="Mealplan" :height="height" :width="icon ? height : undefined" class="brand-logo" />
+  <img :src="src" alt="Homie" :height="height" :width="icon ? height : undefined" class="brand-logo" />
 </template>
 
 <style scoped>

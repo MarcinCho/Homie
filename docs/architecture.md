@@ -1,6 +1,6 @@
 # Architektura
 
-Mealplan to jeden plik binarny Go z osadzonym frontendem Vue. Dane trzyma w SQLite (tryb `selfhost`) albo w Postgresie. Migracje są przenośne na oba silniki, a testy warstwy `store` przechodzą na obu.
+Homie (dawniej Mealplan) to jeden plik binarny Go z osadzonym frontendem Vue. Dane trzyma w SQLite (tryb `selfhost`) albo w Postgresie. Migracje są przenośne na oba silniki, a testy warstwy `store` przechodzą na obu.
 
 ## Komponenty
 
@@ -174,7 +174,7 @@ Zasady: pozycje wygenerowane są tylko do odhaczania, edytować i usuwać można
 
 ## Wersje językowe
 
-Interfejs jest po polsku (domyślnie) albo po angielsku. Język wybiera się na stronie logowania i na stronie Konto; zapamiętuje go przeglądarka (`localStorage`, klucz `mealplan.locale`), a zmiana przeładowuje stronę.
+Interfejs jest po polsku (domyślnie) albo po angielsku. Język wybiera się na stronie logowania i na stronie Konto; zapamiętuje go przeglądarka (`localStorage`, klucz `homie.locale`), a zmiana przeładowuje stronę.
 
 - Wszystkie teksty są w `web/src/locales/pl.ts` i `web/src/locales/en.ts`, a komponenty biorą je z `t` w `web/src/messages.ts`. Angielski słownik ma typ polskiego, więc brakujący klucz zatrzymuje build; test `web/src/i18n.test.ts` pilnuje, żeby w angielskich tekstach nie było polskich liter.
 - Daty i liczby idą przez `Intl` z tagiem z `web/src/i18n.ts` (`pl-PL` albo `en-GB`). Odmiana porcji i jednostek kuchennych (`łyżka` → `tbsp`) jest w słownikach.
@@ -228,8 +228,8 @@ sequenceDiagram
 stateDiagram-v2
     [*] --> Aktywna: login / setup / przyjęcie zaproszenia
     Aktywna --> Aktywna: żądanie (odświeża last_seen)
-    Aktywna --> Wygasła: bezczynność > MEALPLAN_SESSION_IDLE
-    Aktywna --> Wygasła: wiek > MEALPLAN_SESSION_MAX
+    Aktywna --> Wygasła: bezczynność > HOMIE_SESSION_IDLE
+    Aktywna --> Wygasła: wiek > HOMIE_SESSION_MAX
     Aktywna --> Zakończona: wylogowanie
     Wygasła --> [*]
     Zakończona --> [*]

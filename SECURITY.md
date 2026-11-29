@@ -21,7 +21,7 @@ Jeśli to możliwe, podaj:
 
 ## Czego się spodziewać
 
-Mealplan to projekt hobbystyczny, utrzymywany po godzinach, więc czasy są orientacyjne i nie stanowią zobowiązania:
+Homie (dawniej Mealplan) to projekt hobbystyczny, utrzymywany po godzinach, więc czasy są orientacyjne i nie stanowią zobowiązania:
 
 - potwierdzenie zgłoszenia: zwykle w ciągu kilku dni,
 - ocena i plan poprawki: zwykle w ciągu 2 tygodni,

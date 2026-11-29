@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="180" viewBox="0 0 512 180"><title>homie</title><!-- Ręcznie rysowany znak: garnek + „homie” w zaokrąglonych kreskach. Wariant dla jasnych tł. -->
+<g fill="none" stroke="#849b6a" stroke-width="13" stroke-linecap="round" stroke-linejoin="round">
+  <rect x="40" y="52" width="96" height="78" rx="24"/>
+  <path d="M22 88H40M136 88H154"/>
+</g>
+<circle cx="88" cy="32" r="9" fill="#849b6a"/>
+<g fill="none" stroke="#20352e" stroke-width="13" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M184 58V130"/>
+  <path d="M184 100C184 78 234 78 234 100V130"/>
+  <circle cx="275" cy="105" r="25"/>
+  <path d="M324 80V130"/>
+  <path d="M324 100C324 78 362 78 362 100V130"/>
+  <path d="M362 100C362 78 400 78 400 100V130"/>
+  <path d="M424 80V130"/>
+  <path d="M448 105H498A25 25 0 1 0 491.6 121.7"/>
+</g>
+<circle cx="424" cy="58" r="8" fill="#20352e"/>
+</svg>

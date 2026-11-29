@@ -224,7 +224,7 @@ func TestApplyMovementsRejectsForeignEntry(t *testing.T) {
 }
 
 func TestApplyMovementsConcurrent(t *testing.T) {
-	if os.Getenv("MEALPLAN_TEST_DRIVER") != "postgres" {
+	if os.Getenv("HOMIE_TEST_DRIVER") != "postgres" {
 		t.Skip("Postgres-only concurrency test")
 	}
 	ctx := context.Background()

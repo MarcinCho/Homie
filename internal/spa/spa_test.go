@@ -13,7 +13,7 @@ var site = fstest.MapFS{
 	"index.html":           {Data: []byte("<html>app</html>")},
 	"assets/app.js":        {Data: []byte("console.log(1)")},
 	"assets/app.css":       {Data: []byte("body{}")},
-	"manifest.webmanifest": {Data: []byte(`{"name":"Mealplan"}`)},
+	"manifest.webmanifest": {Data: []byte(`{"name":"Homie"}`)},
 }
 
 func get(path string) *httptest.ResponseRecorder {
@@ -67,7 +67,7 @@ func getWith(path string, hdr map[string]string) *httptest.ResponseRecorder {
 	return rec
 }
 
-var bigJS = strings.Repeat("console.log('mealplan');\n", 200)
+var bigJS = strings.Repeat("console.log('homie');\n", 200)
 
 var bigSite = Handler(fstest.MapFS{
 	"index.html":     {Data: []byte("<html>app</html>")},
@@ -125,7 +125,7 @@ func TestIndexRevalidatesWithETag(t *testing.T) {
 // and sniffing would serve it as text/plain.
 func TestServesManifestWithManifestType(t *testing.T) {
 	rec := get("/manifest.webmanifest")
-	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "Mealplan") {
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "Homie") {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
 	if ct := rec.Header().Get("Content-Type"); ct != "application/manifest+json" {

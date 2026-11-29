@@ -7,10 +7,10 @@
 | Hasła | argon2id (m=64 MiB, t=3, p=2), 12 do 128 znaków, ograniczenie długości przed hashowaniem |
 | Sesje | token 256 bit, w bazie tylko hash SHA-256; wygasanie po bezczynności (domyślnie 7 dni) i limit bezwzględny (domyślnie 30 dni) |
 | Ciastka | sesyjne: `HttpOnly`, `Secure` (konfigurowalne), `SameSite=Lax`; ciastko CSRF ma te same `Secure` i `SameSite`, ale bez `HttpOnly`, bo czyta je frontend |
-| CSRF | double-submit: ciastko `mealplan_csrf` + nagłówek `X-CSRF-Token` zgodne ze sobą i z tokenem sesji (porównanie w stałym czasie) |
+| CSRF | double-submit: ciastko `homie_csrf` + nagłówek `X-CSRF-Token` zgodne ze sobą i z tokenem sesji (porównanie w stałym czasie) |
 | Trasy publiczne | tylko `Content-Type: application/json`, co blokuje formularze z innych witryn |
 | Logowanie | limit na login (blokada od 5. kolejnej porażki) i na IP (od 30.), blokada 1 s podwajana do 15 min; identyczny błąd dla złego loginu i hasła; hashowanie atrapy dla nieistniejącego loginu wyrównuje czas odpowiedzi |
-| Zaproszenia | jednorazowe, ważne 72 godziny (stała w `cmd/mealplan/main.go`, nie zmienna środowiskowa), token hashowany, zużycie atomowe w transakcji |
+| Zaproszenia | jednorazowe, ważne 72 godziny (stała w `cmd/homie/main.go`, nie zmienna środowiskowa), token hashowany, zużycie atomowe w transakcji |
 | Izolacja gospodarstw | `household_id` w zapytaniach, testy między dwoma gospodarstwami; obejmuje przepisy, plan i listę zakupów (obcy zasób zwraca `404 not_found`); wpis planu może wskazać tylko przepis i kucharza z własnego gospodarstwa |
 | Integralność | włączone klucze obce (`foreign_keys`) w SQLite; przepis użyty w planie nie da się usunąć (`ON DELETE RESTRICT`, `409 in_use`) |
 | Walidacja wejścia | `sourceUrl` tylko `http` lub `https` z hostem (odrzucone `javascript:`, `data:`); limity długości nazw, liczby składników, ilości i porcji |

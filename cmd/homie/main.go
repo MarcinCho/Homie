@@ -35,7 +35,7 @@ func main() {
 	healthcheck := flag.Bool("healthcheck", false, "probe local /healthz endpoint and exit")
 	flag.Parse()
 	if *healthcheck {
-		if err := runHealthcheck(os.Getenv("MEALPLAN_ADDR")); err != nil {
+		if err := runHealthcheck(os.Getenv("HOMIE_ADDR")); err != nil {
 			os.Exit(1)
 		}
 		return

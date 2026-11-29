@@ -1,7 +1,7 @@
 import { form, type Forms } from '../plural'
 
 export const pl = {
-  appName: 'Mealplan',
+  appName: 'Homie',
   login: 'Login',
   password: 'Hasło',
   loginHint: 'Małe litery a-z, cyfry oraz znaki . _ - (od 3 do 64 znaków)',
@@ -19,6 +19,7 @@ export const pl = {
   inviteTitle: 'Dołącz do gospodarstwa',
   inviteInvalid: 'To zaproszenie jest nieprawidłowe, zostało użyte lub wygasło.',
   navToday: 'Dziś',
+  navFood: 'Jedzenie',
   today: 'Dziś',
   planDayColumn: 'Dzień',
   navPlan: 'Plan',
@@ -40,7 +41,7 @@ export const pl = {
   revoke: 'Unieważnij',
   theme: 'Zmień motyw',
   palette: 'Kolory',
-  paletteNames: { mealplan: 'Mealplan', classic: 'Klasyczny', plum: 'Śliwka', earth: 'Ziemia', navy: 'Granat' },
+  paletteNames: { homie: 'Homie', classic: 'Klasyczny', plum: 'Śliwka', earth: 'Ziemia', navy: 'Granat' },
   navRecipes: 'Przepisy',
   navShopping: 'Zakupy',
   recipes: 'Przepisy',
@@ -206,7 +207,7 @@ export const pl = {
   ingredientNote: 'Notatka',
   ingredientNotePlaceholder: 'np. można zastąpić jogurtem greckim',
   skillTitle: 'Używasz Claude?',
-  skillText: 'Pobierz umiejętność „mealplan-recipe-format". Claude zamieni dowolny przepis (tekst, link do strony, przepis z innego języka) na format, który wkleisz w zakładce Tekst.',
+  skillText: 'Pobierz umiejętność „homie-recipe-format". Claude zamieni dowolny przepis (tekst, link do strony, przepis z innego języka) na format, który wkleisz w zakładce Tekst.',
   navProducts: 'Produkty',
   products: 'Produkty',
   accountTitle: 'Konto',
@@ -343,7 +344,7 @@ export const pl = {
   inPantryBadge: 'w spiżarni',
   moveToPantry: 'Przenieś kupione do spiżarni',
   skillDownload: 'Pobierz SKILL.md',
-  skillInstall: 'Zapisz plik w folderze mealplan-recipe-format w katalogu umiejętności Claude, np. ~/.claude/skills/mealplan-recipe-format/SKILL.md.',
+  skillInstall: 'Zapisz plik w folderze homie-recipe-format w katalogu umiejętności Claude, np. ~/.claude/skills/homie-recipe-format/SKILL.md.',
 
   language: 'Język',
   slotNames: { breakfast: 'Śniadanie', lunch: 'Obiad', dinner: 'Kolacja', snack: 'Przekąska' },
@@ -410,7 +411,7 @@ export const pl = {
     assistant_unavailable: 'OpenRouter nie odpowiada. Spróbuj później.',
     assistant_not_configured: 'Asystent nie ma klucza API',
     cookie_not_stored:
-      'Przeglądarka nie zapisała sesji. Jeśli otwierasz aplikację przez zwykłe HTTP, ustaw MEALPLAN_COOKIE_SECURE=false lub użyj HTTPS (np. tailscale serve).',
+      'Przeglądarka nie zapisała sesji. Jeśli otwierasz aplikację przez zwykłe HTTP, ustaw HOMIE_COOKIE_SECURE=false lub użyj HTTPS (np. tailscale serve).',
   } as Record<string, string>,
   productErrors: {
     in_use: 'Ten produkt jest używany w dzienniku posiłków domowników, więc nie można go usunąć.',
