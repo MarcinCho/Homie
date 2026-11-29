@@ -23,6 +23,10 @@
 - **API `/api/v1/payments`**: `GET/POST /payments`, `GET/PATCH/DELETE /payments/{id}`, `GET /payments/summary?month=YYYY-MM`, kontrakt w `api/openapi.yaml` i opis w `docs/api.md`.
 - **Spójność JSON**: pola API Płatności używają camelCase jak Zadania i Dokumenty (`amountCents`, `dueDate`, `recurInterval`, `recurUnit`, `paidOn`, `paidBy`, `createdAt`, `updatedAt`, `createdBy`) — ujednolicenie zrobione przed powstaniem frontendu modułu; nazwy kolumn bazy pozostają snake_case, jak w całym schemacie.
 
+### Pulpit „Dziś" (Etap 5a)
+
+- Strona główna agreguje całe gospodarstwo: pod posiłkami dnia (bez zmian) karty **Zadania** (otwarte z terminem do 7 dni, zaległe wyróżnione, chip „Dziś"), **Do zapłacenia** (pending z terminem do 7 dni, suma wydatków, zaległe wyróżnione), **Ważności dokumentów** (okno 30 dni, badge „wrażliwy" dla admina) i **Bilans miesiąca** (wpływy, wydatki, bilans z kolorem znaku). Cztery pobrania lecą równolegle; każdy blok ma własne ładowanie, błąd z przyciskiem ponowienia i stan pusty — awaria jednego nie psuje reszty. Wiersze prowadzą do list modułów.
+
 ### Fundamenty bezpieczeństwa (Etap 1)
 
 - **Sejf danych (`internal/vault`)**: szyfrowanie w spoczynku jest zawsze włączone. Klucz serwera (KEK, 32 bajty) przychodzi z `HOMIE_MASTER_KEY` (base64) albo `HOMIE_MASTER_KEY_FILE`; gdy obu brak, pierwsze uruchomienie generuje plik `homie.key` (0600) obok pliku bazy z ostrzeżeniem w logu. Sekrety gospodarstwa szyfruje losowy klucz per gospodarstwo (DEK), w bazie leżący wyłącznie zawinięty KEK-iem (nowa tabela `household_key`, tworzona leniwie).

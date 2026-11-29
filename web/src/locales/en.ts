@@ -562,6 +562,16 @@ export const en: Messages = {
     invalid_input: 'Check the payment details.',
   } as Record<string, string>,
 
+  // Today dashboard — section cards below the meals.
+  dashPaymentsTitle: 'To pay',
+  dashDocumentsTitle: 'Document validity',
+  dashBalanceTitle: 'Month balance',
+  dashOpenAll: 'All',
+  dashTasksEmpty: 'Nothing urgent — take a break',
+  dashPaymentsEmpty: 'Nothing to pay this week',
+  dashDocumentsEmpty: 'Nothing expires within 30 days',
+  dashDueSum: (amount: string) => `To pay within 7 days: ${amount}`,
+
   language: 'Language',
   slotNames: { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack' },
   slotOn: { breakfast: 'breakfast', lunch: 'lunch', dinner: 'dinner', snack: 'a snack' },

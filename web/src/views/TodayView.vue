@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { intl } from '../i18n'
 import { portions } from '../polish'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useDisplay } from 'vuetify'
-import type { MealNutrition, PlanEntry, Slot } from '../api/types'
+import type { Document, MealNutrition, Payment, PlanEntry, Slot, Task } from '../api/types'
 import EmptyState from '../components/EmptyState.vue'
 import DaySummaryCard from '../components/DaySummary.vue'
 import EntryDialog from '../components/EntryDialog.vue'
@@ -26,6 +26,13 @@ import { useSession } from '../stores/session'
 import { avatarColor, entriesOfDay, freeSlots, greeting, heroOf, SLOT_ACCUSATIVE } from '../today'
 import { formatNumber } from '../nutrition'
 import { isoDate, mondayOf, SLOTS, weekDates } from '../weeks'
+import { isTaskOverdue } from '../tasks'
+import { currentMonth, daysFromNowIso, formatPln, isPaymentOverdue } from '../payments'
+import { validityOf } from '../documents'
+import { shortDate } from '../polish'
+import { useTasks } from '../stores/tasks'
+import { usePayments } from '../stores/payments'
+import { useDocuments } from '../stores/documents'
 
 const { mdAndUp } = useDisplay()
 const plan = usePlan()
@@ -88,6 +95,80 @@ const cookCount = computed(() => {
   return members.items.map((m) => ({ ...m, n: n[m.id] ?? 0 })).filter((m) => m.n > 0)
 })
 
+// ---------- Pulpit: zadania, płatności, ważności, bilans ----------
+// Każdy blok ma własny stan ładowania i błędu — awaria jednego pobrania nie psuje reszty.
+const dashTasks = useTasks()
+const dashPayments = usePayments()
+const dashDocuments = useDocuments()
+
+interface DashBlock {
+  loading: boolean
+  error: string
+}
+const dashTaskBlock = reactive<DashBlock>({ loading: true, error: '' })
+const dashPaymentBlock = reactive<DashBlock>({ loading: true, error: '' })
+const dashDocumentBlock = reactive<DashBlock>({ loading: true, error: '' })
+const dashSummaryBlock = reactive<DashBlock>({ loading: true, error: '' })
+
+const dashDueBefore = daysFromNowIso(7, now)
+const dashMonth = currentMonth(now)
+
+async function dashLoad(block: DashBlock, run: () => Promise<unknown>) {
+  block.loading = true
+  block.error = ''
+  try {
+    await run()
+  } catch (e) {
+    block.error = errorText(e)
+  } finally {
+    block.loading = false
+  }
+}
+
+const loadDashTasks = () => dashLoad(dashTaskBlock, () => dashTasks.load({ status: 'open', dueBefore: dashDueBefore }))
+const loadDashPayments = () => dashLoad(dashPaymentBlock, () => dashPayments.load({ status: 'pending', dueBefore: dashDueBefore }))
+const loadDashDocuments = () => dashLoad(dashDocumentBlock, () => dashDocuments.load({ expiring: true }))
+const loadDashSummary = () => dashLoad(dashSummaryBlock, () => dashPayments.loadSummary(dashMonth))
+
+function loadDash() {
+  if (!members.loaded) members.load().catch(() => {})
+  // Cztery pobrania naraz; każde raportuje stan w swoim bloku.
+  return Promise.all([loadDashTasks(), loadDashPayments(), loadDashDocuments(), loadDashSummary()])
+}
+
+// Zaległe na początku, potem po terminie; bez terminu na końcu.
+function byDue<T>(items: T[], due: (x: T) => string | null, overdue: (x: T) => boolean): T[] {
+  return [...items].sort((a, b) => {
+    if (overdue(a) !== overdue(b)) return overdue(a) ? -1 : 1
+    const ad = due(a) ?? '9999-12-31'
+    const bd = due(b) ?? '9999-12-31'
+    return ad === bd ? 0 : ad < bd ? -1 : 1
+  })
+}
+
+const dashTaskList = computed(() => byDue(dashTasks.items, (x) => x.dueDate, (x) => isTaskOverdue(x, now)))
+const dashPaymentList = computed(() => byDue(dashPayments.items, (x) => x.dueDate, (x) => isPaymentOverdue(x, now)))
+const dashDocumentList = computed(() =>
+  byDue(dashDocuments.items, (x) => x.validUntil, (x) => validityOf(x, now) === 'expired'),
+)
+const dashToPay = computed(() =>
+  dashPayments.items.reduce((sum, p) => (p.direction === 'out' ? sum + p.amountCents : sum), 0),
+)
+const dashBalance = computed(() => (dashPayments.summary ? dashPayments.summary.inCents - dashPayments.summary.outCents : 0))
+const dashBalanceClass = computed(() => (dashBalance.value > 0 ? 'text-success' : dashBalance.value < 0 ? 'text-error' : ''))
+
+const dashAssignee = (task: Task) => (task.assigneeId ? members.name(task.assigneeId) : '')
+const dashAmount = (p: Payment) => (p.direction === 'in' ? `+${formatPln(p.amountCents)}` : formatPln(p.amountCents))
+const dashAmountClass = (p: Payment) => (p.direction === 'in' ? 'text-success' : 'text-error')
+
+// Wzorce z documents.ts: "do 12 gru" albo "po terminie 12 gru", kolor wg okna ważności.
+const dashDocValidity = (d: Document) => {
+  if (!d.validUntil) return { text: '', color: undefined as string | undefined }
+  const v = validityOf(d, now)
+  const prefix = v === 'expired' ? t.documentExpired : t.documentValidToShort
+  return { text: `${prefix} ${shortDate(d.validUntil, now)}`, color: v === 'expired' ? 'error' : v === 'soon' ? 'warning' : undefined }
+}
+
 function label(e: PlanEntry): string {
   return entryTitle(e, e.recipeId ? (recipeTitle.value[e.recipeId] ?? '…') : null)
 }
@@ -113,6 +194,7 @@ async function init() {
 }
 onMounted(() => {
   void init()
+  void loadDash()
   pantry.load().catch(() => {}) // the reminder is optional; stay silent on failure
   prep.load().catch(() => {}) // so is this one
 })
@@ -260,6 +342,126 @@ async function removeEntry() {
           <QuickAdd :recipes="recipes.items" :members="members.items" :dates="dates" :date="selected" @add="quickAdd" />
         </div>
       </template>
+
+      <!-- Pulpit: całe gospodarstwo pod posiłkami. Każda karta ma własne ładowanie i błąd. -->
+      <NoteCard class="dash-card dash-card--tasks mt-6">
+        <template #title><v-icon icon="mdi-clipboard-check-outline" class="dash-icon" />{{ t.tasks }}</template>
+        <template #actions>
+          <v-btn variant="text" size="small" :to="{ name: 'tasks' }">{{ t.dashOpenAll }}</v-btn>
+        </template>
+        <div v-if="dashTaskBlock.loading" class="dash-state"><v-progress-linear indeterminate :aria-label="t.loading" /></div>
+        <div v-else-if="dashTaskBlock.error" class="dash-state text-body-2 text-error">
+          <span>{{ dashTaskBlock.error }}</span>
+          <v-btn variant="text" size="small" color="error" @click="loadDashTasks">{{ t.retry }}</v-btn>
+        </div>
+        <p v-else-if="!dashTaskList.length" class="dash-state text-body-2 text-medium-emphasis mb-0">{{ t.dashTasksEmpty }}</p>
+        <div v-else class="dash-rows">
+          <router-link v-for="task in dashTaskList" :key="task.id" custom :to="{ name: 'tasks' }" v-slot="{ href, navigate }">
+            <NoteRow tag="div" class="dash-row" :class="{ 'dash-row--overdue': isTaskOverdue(task, now) }">
+              <template #label>
+                <span class="mp-num" :class="{ 'text-error font-weight-bold': isTaskOverdue(task, now) }">{{ task.dueDate ? shortDate(task.dueDate, now) : '—' }}</span>
+              </template>
+              <a :href="href" class="dash-link" @click="navigate">
+                <span class="dash-title" :class="{ 'text-error': isTaskOverdue(task, now) }">{{ task.title }}</span>
+                <span class="dash-meta">
+                  <CookBadge v-if="dashAssignee(task)" :name="dashAssignee(task)" :color="avatarColor(task.assigneeId!, members.ids)" />
+                  <v-chip v-if="task.dueDate === todayDate" size="x-small" color="primary" variant="tonal">{{ t.today }}</v-chip>
+                  <v-chip v-else-if="isTaskOverdue(task, now)" size="x-small" color="error" variant="flat">{{ t.taskOverdue }}</v-chip>
+                </span>
+              </a>
+            </NoteRow>
+          </router-link>
+        </div>
+      </NoteCard>
+
+      <NoteCard class="dash-card dash-card--payments">
+        <template #title><v-icon icon="mdi-wallet-outline" class="dash-icon" />{{ t.dashPaymentsTitle }}</template>
+        <template #actions>
+          <v-btn variant="text" size="small" :to="{ name: 'payments' }">{{ t.dashOpenAll }}</v-btn>
+        </template>
+        <template #subheader>
+          <span v-if="!dashPaymentBlock.loading && !dashPaymentBlock.error" class="text-body-2 mp-num font-weight-medium">{{ t.dashDueSum(formatPln(dashToPay)) }}</span>
+        </template>
+        <div v-if="dashPaymentBlock.loading" class="dash-state"><v-progress-linear indeterminate :aria-label="t.loading" /></div>
+        <div v-else-if="dashPaymentBlock.error" class="dash-state text-body-2 text-error">
+          <span>{{ dashPaymentBlock.error }}</span>
+          <v-btn variant="text" size="small" color="error" @click="loadDashPayments">{{ t.retry }}</v-btn>
+        </div>
+        <p v-else-if="!dashPaymentList.length" class="dash-state text-body-2 text-medium-emphasis mb-0">{{ t.dashPaymentsEmpty }}</p>
+        <div v-else class="dash-rows">
+          <router-link v-for="p in dashPaymentList" :key="p.id" custom :to="{ name: 'payments' }" v-slot="{ href, navigate }">
+            <NoteRow tag="div" class="dash-row" :class="{ 'dash-row--overdue': isPaymentOverdue(p, now) }">
+              <template #label>
+                <span class="mp-num" :class="{ 'text-error font-weight-bold': isPaymentOverdue(p, now) }">{{ p.dueDate ? shortDate(p.dueDate, now) : '—' }}</span>
+              </template>
+              <a :href="href" class="dash-link" @click="navigate">
+                <span class="dash-title" :class="{ 'text-error': isPaymentOverdue(p, now) }">{{ p.title }}</span>
+                <span class="dash-meta">
+                  <b class="mp-num" :class="dashAmountClass(p)">{{ dashAmount(p) }}</b>
+                  <v-chip v-if="isPaymentOverdue(p, now)" size="x-small" color="error" variant="flat">{{ t.paymentOverdue }}</v-chip>
+                </span>
+              </a>
+            </NoteRow>
+          </router-link>
+        </div>
+      </NoteCard>
+
+      <NoteCard class="dash-card dash-card--documents">
+        <template #title><v-icon icon="mdi-file-outline" class="dash-icon" />{{ t.dashDocumentsTitle }}</template>
+        <template #actions>
+          <v-btn variant="text" size="small" :to="{ name: 'documents' }">{{ t.dashOpenAll }}</v-btn>
+        </template>
+        <div v-if="dashDocumentBlock.loading" class="dash-state"><v-progress-linear indeterminate :aria-label="t.loading" /></div>
+        <div v-else-if="dashDocumentBlock.error" class="dash-state text-body-2 text-error">
+          <span>{{ dashDocumentBlock.error }}</span>
+          <v-btn variant="text" size="small" color="error" @click="loadDashDocuments">{{ t.retry }}</v-btn>
+        </div>
+        <p v-else-if="!dashDocumentList.length" class="dash-state text-body-2 text-medium-emphasis mb-0">{{ t.dashDocumentsEmpty }}</p>
+        <div v-else class="dash-rows">
+          <router-link v-for="d in dashDocumentList" :key="d.id" custom :to="{ name: 'documents' }" v-slot="{ href, navigate }">
+            <NoteRow tag="div" class="dash-row" :label="t.documentCategories[d.category] ?? d.category">
+              <a :href="href" class="dash-link" @click="navigate">
+                <span class="dash-title">{{ d.title }}</span>
+                <span class="dash-meta">
+                  <v-chip v-if="dashDocValidity(d).text" size="x-small" :color="dashDocValidity(d).color" :variant="dashDocValidity(d).color ? 'flat' : 'text'" class="mp-num">
+                    {{ dashDocValidity(d).text }}
+                  </v-chip>
+                </span>
+              </a>
+              <template v-if="d.sensitive" #action>
+                <v-chip size="x-small" color="warning" variant="tonal" prepend-icon="mdi-shield-lock-outline">{{ t.documentSensitiveBadge }}</v-chip>
+              </template>
+            </NoteRow>
+          </router-link>
+        </div>
+      </NoteCard>
+
+      <NoteCard class="dash-card dash-card--balance">
+        <template #title><v-icon icon="mdi-wallet" class="dash-icon" />{{ t.dashBalanceTitle }}</template>
+        <template #actions>
+          <v-btn variant="text" size="small" :to="{ name: 'payments' }">{{ t.dashOpenAll }}</v-btn>
+        </template>
+        <div v-if="dashSummaryBlock.loading" class="dash-state"><v-progress-linear indeterminate :aria-label="t.loading" /></div>
+        <div v-else-if="dashSummaryBlock.error" class="dash-state text-body-2 text-error">
+          <span>{{ dashSummaryBlock.error }}</span>
+          <v-btn variant="text" size="small" color="error" @click="loadDashSummary">{{ t.retry }}</v-btn>
+        </div>
+        <div v-else-if="dashPayments.summary" class="dash-balance">
+          <div class="dash-stat">
+            <span class="text-caption text-medium-emphasis">{{ t.paymentSummaryIn }}</span>
+            <b class="text-h6 mp-num text-success">{{ formatPln(dashPayments.summary.inCents) }}</b>
+          </div>
+          <div class="dash-stat">
+            <span class="text-caption text-medium-emphasis">{{ t.paymentSummaryOut }}</span>
+            <b class="text-h6 mp-num text-error">{{ formatPln(dashPayments.summary.outCents) }}</b>
+          </div>
+          <div class="dash-stat">
+            <span class="text-caption text-medium-emphasis">{{ t.paymentSummaryBalance }}</span>
+            <b class="text-h6 mp-num" :class="dashBalanceClass" data-test="dash-balance">{{ formatPln(dashBalance) }}</b>
+          </div>
+        </div>
+        <p v-else class="dash-state text-body-2 text-medium-emphasis mb-0">—</p>
+      </NoteCard>
     </div>
 
     <aside v-if="mdAndUp && ready_" class="today-side">
@@ -347,4 +549,23 @@ async function removeEntry() {
 .week-num { font-size: 1rem; }
 .week-meals { font-size: 0.8125rem; opacity: 0.85; }
 .cook-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; }
+
+/* ---------- Pulpit: karty sekcji ---------- */
+.dash-icon { margin-right: 8px; opacity: 0.7; }
+.dash-state { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+.dash-state .v-progress-linear { flex: 1 1 auto; }
+.dash-rows { margin: -16px -16px; }
+.dash-rows .dash-row:last-child { border-bottom: 0; }
+.dash-row { cursor: pointer; }
+.dash-row:hover { background: rgba(var(--v-theme-on-surface), 0.06); }
+.dash-link { display: block; width: 100%; color: inherit; text-decoration: none; }
+.dash-title {
+  display: block; font-family: var(--v-font-display); font-weight: 600; line-height: 1.3;
+  font-size: 1rem; overflow-wrap: anywhere;
+}
+.dash-row--overdue .dash-title { font-weight: 700; }
+.dash-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 4px; font-size: 0.8125rem; opacity: 0.9; }
+.dash-balance { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.dash-stat { display: flex; flex-direction: column; gap: 2px; }
+@media (max-width: 599px) { .dash-balance { grid-template-columns: 1fr; } }
 </style>

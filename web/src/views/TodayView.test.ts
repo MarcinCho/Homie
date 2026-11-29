@@ -4,9 +4,10 @@ import { createPinia, setActivePinia } from 'pinia'
 import TodayView from './TodayView.vue'
 import { buttonByText, clickable, fakeApi, flush, mountWith, openDialog, setViewportWidth, type Routes } from '../test/mount'
 import { t } from '../messages'
-import { portions } from '../polish'
+import { portions, shortDate } from '../polish'
+import { formatPln } from '../payments'
 import { useSession } from '../stores/session'
-import type { DaySummary, PlanEntry, PrepSession, Recipe } from '../api/types'
+import type { DaySummary, Document, Payment, PaymentSummary, PlanEntry, PrepSession, Recipe, Task } from '../api/types'
 
 const api = vi.hoisted(() => ({ current: (async () => ({})) as (m: string, p: string, b?: unknown) => Promise<unknown> }))
 vi.mock('../api/client', () => ({ api: (m: string, p: string, b?: unknown) => api.current(m, p, b), ApiError: class extends Error {} }))
@@ -39,6 +40,30 @@ function daySummary(date: string, over: Partial<DaySummary> = {}): DaySummary {
   }
 }
 
+// Mock data of the dashboard sections (tasks, payments, documents); a fixed date keeps
+// the query strings deterministic: due_before = 2026-11-18, month = 2026-11.
+function task(id: string, over: Partial<Task> = {}): Task {
+  return {
+    id, title: `Zadanie ${id}`, description: '', assigneeId: null, dueDate: '2026-11-12', priority: 'normal',
+    category: 'chores', recurrenceInterval: null, recurrenceUnit: null, status: 'open', doneAt: null, doneBy: null,
+    createdAt: '', updatedAt: '', createdBy: null, ...over,
+  }
+}
+function payment(id: string, over: Partial<Payment> = {}): Payment {
+  return {
+    id, title: `Płatność ${id}`, direction: 'out', amountCents: 10000, category: 'utilities', dueDate: '2026-11-12',
+    recurInterval: null, recurUnit: null, status: 'pending', paidOn: null, paidBy: null, notes: '',
+    createdAt: '', updatedAt: '', createdBy: null, ...over,
+  }
+}
+function doc(id: string, over: Partial<Document> = {}): Document {
+  return {
+    id, title: `Dokument ${id}`, category: 'insurance', issuer: '', number: '', issuedOn: null, validFrom: null,
+    validUntil: '2026-11-20', notes: '', tags: [], sensitive: false, originalFilename: '', contentType: '', size: 0,
+    sha256: '', createdBy: null, createdAt: '', updatedAt: '', ...over,
+  }
+}
+
 type RouteOpts = Partial<{
   sessions: PrepSession[]
   reviewedAt: string | null
@@ -48,11 +73,24 @@ type RouteOpts = Partial<{
   members: { id: string; displayName: string }[]
   nutrition: { enabled: boolean; days: DaySummary[] }
   failRecipesOnce: boolean
+  tasks: Task[]
+  payments: Payment[]
+  summary: PaymentSummary | null
+  documents: Document[]
+  failDashOnce: boolean // the dashboard tasks endpoint fails on the first call
 }>
 
 function routes(over: RouteOpts = {}): Routes {
   const list = over.entries ?? entries
   let failed = false
+  let dashFailed = false
+  const dashTasks = () => {
+    if (over.failDashOnce && !dashFailed) {
+      dashFailed = true
+      throw new Error('boom')
+    }
+    return over.tasks ?? []
+  }
   return {
     'GET /recipes': () => {
       if (over.failRecipesOnce && !failed) {
@@ -69,6 +107,10 @@ function routes(over: RouteOpts = {}): Routes {
     'GET /prep/sessions': () => ({ sessions: over.sessions ?? [] }),
     'GET /freezer': () => ({ items: [] }),
     'GET /household/settings': () => ({ portionsPerMeal: 2 }),
+    'GET /tasks?status=open&due_before=2026-11-18': () => ({ items: dashTasks() }),
+    'GET /payments?status=pending&due_before=2026-11-18': () => ({ items: over.payments ?? [] }),
+    'GET /payments/summary?month=2026-11': () => (over.summary === undefined ? { inCents: 0, outCents: 0, byCategory: {} } : over.summary),
+    'GET /documents?expiring_within=30': () => over.documents ?? [],
     'PUT /plan/2026-11-09/entries/e1': (b) => ({ ...list[0], ...(b as object) }),
     'DELETE /me/food-log/l1': () => ({}),
   }
@@ -80,7 +122,7 @@ async function show(r: Routes) {
   const pinia = createPinia()
   setActivePinia(pinia)
   useSession().$patch({ me: { user: { id: 'u1', login: 'marc', displayName: 'Marc' }, household: { id: 'h1', name: 'Dom' }, role: 'admin' } as never, loaded: true })
-  const router = createRouter({ history: createMemoryHistory(), routes: ['setup','login','invite','home','plan','prep','recipes','recipe-import','recipe-new','recipe','recipe-edit','shopping','pantry','account','products','members'].map((name) => ({ name, path: `/${name}/:id?`, component: { template: '<div/>' } })) })
+  const router = createRouter({ history: createMemoryHistory(), routes: ['setup','login','invite','home','plan','prep','recipes','recipe-import','recipe-new','recipe','recipe-edit','shopping','pantry','account','products','members','tasks','payments','documents'].map((name) => ({ name, path: `/${name}/:id?`, component: { template: '<div/>' } })) })
   await router.push('/home')
   const w = mountWith(TodayView, { global: { plugins: [router] } }, pinia)
   for (let i = 0; i < 5; i++) await flush()
@@ -288,5 +330,123 @@ describe('TodayView', () => {
     const { w } = await show(routes())
     expect(w.find('aside').exists()).toBe(false)
     expect(w.findAll('button[aria-pressed]')).toHaveLength(7)
+  })
+
+  // ---------- Pulpit: sekcje pod posiłkami ----------
+
+  it('fetches all four dashboard endpoints in parallel with the meals', async () => {
+    const { calls } = await show(routes())
+    const paths = calls.filter((c) => c.method === 'GET').map((c) => c.path)
+    expect(paths).toEqual(expect.arrayContaining([
+      '/tasks?status=open&due_before=2026-11-18',
+      '/payments?status=pending&due_before=2026-11-18',
+      '/payments/summary?month=2026-11',
+      '/documents?expiring_within=30',
+    ]))
+  })
+
+  it('lists tasks with the overdue ones first, the assignee and the today mark', async () => {
+    const { w } = await show(routes({
+      tasks: [
+        task('t1', { title: 'Wynieś śmieci', dueDate: '2026-11-12', assigneeId: 'u1' }),
+        task('t2', { title: 'Zaległe', dueDate: '2026-11-10' }),
+        task('t3', { title: 'Na dziś', dueDate: '2026-11-11' }),
+      ],
+    }))
+    const card = w.find('.dash-card--tasks')
+    const titles = card.findAll('.dash-title').map((x) => x.text())
+    expect(titles).toEqual(['Zaległe', 'Na dziś', 'Wynieś śmieci'])
+    const rows = card.findAll('.note-row')
+    expect(rows[0].classes()).toContain('dash-row--overdue')
+    expect(rows[2].classes()).not.toContain('dash-row--overdue')
+    expect(card.find('[title="Marc"]').exists()).toBe(true) // the assignee badge (Marc)
+    expect(card.text()).toContain(t.today) // the mark on the task due today
+    expect(card.text()).toContain(t.taskOverdue)
+    expect(card.text()).toContain(shortDate('2026-11-12'))
+  })
+
+  it('shows the quiet text when no task is near', async () => {
+    const { w } = await show(routes())
+    expect(w.find('.dash-card--tasks').text()).toContain(t.dashTasksEmpty)
+  })
+
+  it('sums the pending payments and puts the overdue one first', async () => {
+    const { w } = await show(routes({
+      payments: [
+        payment('p1', { title: 'Prąd', amountCents: 15000, dueDate: '2026-11-15' }),
+        payment('p2', { title: 'Czynsz', amountCents: 5000, dueDate: '2026-11-10' }),
+      ],
+    }))
+    const card = w.find('.dash-card--payments')
+    expect(card.find('.note-card__subheader').text()).toContain(formatPln(20000))
+    const titles = card.findAll('.dash-title').map((x) => x.text())
+    expect(titles).toEqual(['Czynsz', 'Prąd'])
+    expect(card.text()).toContain(formatPln(15000))
+    expect(card.text()).toContain(t.paymentOverdue)
+    expect(card.text()).toContain(shortDate('2026-11-15'))
+  })
+
+  it('shows the quiet payments text when nothing is due', async () => {
+    const { w } = await show(routes())
+    expect(w.find('.dash-card--payments').text()).toContain(t.dashPaymentsEmpty)
+  })
+
+  it('lists expiring documents with validity and the sensitive badge', async () => {
+    const { w } = await show(routes({
+      documents: [
+        doc('d1', { title: 'Polisa', validUntil: '2026-12-10' }),
+        doc('d2', { title: 'Dowód', category: 'identity', validUntil: '2026-11-05', sensitive: true }),
+      ],
+    }))
+    const card = w.find('.dash-card--documents')
+    const titles = card.findAll('.dash-title').map((x) => x.text())
+    expect(titles).toEqual(['Dowód', 'Polisa']) // the expired one first
+    expect(card.text()).toContain(`${t.documentExpired} ${shortDate('2026-11-05')}`)
+    expect(card.text()).toContain(`${t.documentValidToShort} ${shortDate('2026-12-10')}`)
+    expect(card.text()).toContain(t.documentSensitiveBadge)
+    expect(card.text()).toContain(t.documentCategories.identity)
+  })
+
+  it('shows the quiet documents text when nothing expires', async () => {
+    const { w } = await show(routes())
+    expect(w.find('.dash-card--documents').text()).toContain(t.dashDocumentsEmpty)
+  })
+
+  it('colors the balance by its sign', async () => {
+    const plus = await show(routes({ summary: { inCents: 500000, outCents: 320000, byCategory: {} } }))
+    const balance = plus.w.find('[data-test="dash-balance"]')
+    expect(balance.text()).toContain(formatPln(180000))
+    expect(balance.classes()).toContain('text-success')
+    expect(plus.w.find('.dash-card--balance').text()).toContain(formatPln(500000))
+    expect(plus.w.find('.dash-card--balance').text()).toContain(formatPln(320000))
+    plus.w.unmount()
+
+    const minus = await show(routes({ summary: { inCents: 500000, outCents: 600000, byCategory: {} } }))
+    const below = minus.w.find('[data-test="dash-balance"]')
+    expect(below.classes()).toContain('text-error')
+  })
+
+  it('keeps the rest of the dashboard working when one fetch fails', async () => {
+    const { w } = await show(routes({ failDashOnce: true, payments: [payment('p1', { amountCents: 25000 })] }))
+    const tasks = w.find('.dash-card--tasks')
+    expect(tasks.text()).toContain(t.genericError) // the failure stays inside its block
+    expect(w.find('.dash-card--payments').text()).toContain(formatPln(25000))
+    expect(w.find('.dash-card--documents').text()).toContain(t.dashDocumentsEmpty)
+    expect(w.find('[data-test="dash-balance"]').exists()).toBe(true)
+    // the failed section recovers on retry without touching the others
+    clickable(t.retry).click()
+    for (let i = 0; i < 5; i++) await flush()
+    expect(w.find('.dash-card--tasks').text()).toContain(t.dashTasksEmpty)
+  })
+
+  it('links every section to its module', async () => {
+    const { w } = await show(routes({ tasks: [task('t1')] }))
+    const hrefs = [...document.querySelectorAll('a')].map((a) => a.getAttribute('href'))
+    expect(hrefs).toContain('/tasks')
+    expect(hrefs).toContain('/payments')
+    expect(hrefs).toContain('/documents')
+    // every task row leads to the tasks module
+    const rowHrefs = w.findAll('.dash-card--tasks .note-row a').map((a) => a.attributes('href'))
+    expect(rowHrefs).toEqual(['/tasks'])
   })
 })

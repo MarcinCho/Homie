@@ -559,6 +559,16 @@ export const pl = {
     invalid_input: 'Sprawdź dane płatności.',
   } as Record<string, string>,
 
+  // Pulpit „Dziś” — karty sekcji pod posiłkami.
+  dashPaymentsTitle: 'Do zapłacenia',
+  dashDocumentsTitle: 'Ważność dokumentów',
+  dashBalanceTitle: 'Bilans miesiąca',
+  dashOpenAll: 'Wszystkie',
+  dashTasksEmpty: 'Nic pilnego — odpocznij',
+  dashPaymentsEmpty: 'Nic do zapłacenia w tym tygodniu',
+  dashDocumentsEmpty: 'Nic nie traci ważności w ciągu 30 dni',
+  dashDueSum: (amount: string) => `Do zapłaty w ciągu 7 dni: ${amount}`,
+
   language: 'Język',
   slotNames: { breakfast: 'Śniadanie', lunch: 'Obiad', dinner: 'Kolacja', snack: 'Przekąska' },
   // "Dziś na obiad": the slot name as it follows todayOn/dayOn.
