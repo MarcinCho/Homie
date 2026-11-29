@@ -101,3 +101,18 @@ func TestLimiterKeysAreIndependent(t *testing.T) {
 		t.Fatal("other key must be unaffected")
 	}
 }
+
+func TestLimiterCapsEntries(t *testing.T) {
+	c := newClock()
+	l := NewLimiter(c.Now, 2)
+	for i := 0; i < limiterMaxEntries+50; i++ {
+		l.Fail(string(rune(i)) + "_" + time.Duration(i).String())
+		c.Advance(time.Millisecond)
+	}
+	l.mu.Lock()
+	n := len(l.entries)
+	l.mu.Unlock()
+	if n > limiterMaxEntries {
+		t.Fatalf("entries exceeded cap: %d > %d", n, limiterMaxEntries)
+	}
+}

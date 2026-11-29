@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Aplikacja na telefonie (PWA)
+
+- Stronę można dodać do ekranu początkowego na iPhonie i Androidzie: manifest, ikony (także `apple-touch-icon` dla iOS i ikona maskable) i tryb bez paska adresu.
+- Dolna nawigacja i treść omijają pasek home iPhone'a, a w poziomie wycięcie ekranu.
+- Serwer wysyła manifest jako `application/manifest+json` także w obrazie Docker bez tablicy typów MIME.
+
 ### Nowy wygląd
 
 - Czcionki Red Hat dołączone do aplikacji (bez zewnętrznych serwerów); prostokątne przyciski, karty bez ramek, liniowane wiersze.

@@ -10,9 +10,10 @@ import (
 )
 
 var site = fstest.MapFS{
-	"index.html":     {Data: []byte("<html>app</html>")},
-	"assets/app.js":  {Data: []byte("console.log(1)")},
-	"assets/app.css": {Data: []byte("body{}")},
+	"index.html":           {Data: []byte("<html>app</html>")},
+	"assets/app.js":        {Data: []byte("console.log(1)")},
+	"assets/app.css":       {Data: []byte("body{}")},
+	"manifest.webmanifest": {Data: []byte(`{"name":"Mealplan"}`)},
 }
 
 func get(path string) *httptest.ResponseRecorder {
@@ -117,5 +118,17 @@ func TestIndexRevalidatesWithETag(t *testing.T) {
 	again := getWith("/plan", map[string]string{"If-None-Match": etag})
 	if again.Code != 304 {
 		t.Fatalf("want 304 for unchanged index, got %d", again.Code)
+	}
+}
+
+// The PWA manifest needs its own type: minimal images (Docker) have no /etc/mime.types,
+// and sniffing would serve it as text/plain.
+func TestServesManifestWithManifestType(t *testing.T) {
+	rec := get("/manifest.webmanifest")
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "Mealplan") {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if ct := rec.Header().Get("Content-Type"); ct != "application/manifest+json" {
+		t.Fatalf("manifest content type: %q", ct)
 	}
 }

@@ -21,4 +21,5 @@ ENV MEALPLAN_ADDR=:8080 \
     MEALPLAN_DB_DSN="file:/data/mealplan.db?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)"
 VOLUME /data
 EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 CMD ["/mealplan", "-healthcheck"]
 ENTRYPOINT ["/mealplan"]

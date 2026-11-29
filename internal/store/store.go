@@ -17,9 +17,24 @@ var (
 	ErrLastAdmin      = errors.New("store: last admin")
 )
 
-type Store struct{ db *DB }
+type Store struct {
+	db        *DB
+	secretKey []byte
+}
 
 func New(db *DB) *Store { return &Store{db: db} }
+
+// WithSecretKey configures an optional 32-byte key used to encrypt stored API keys.
+func (s *Store) WithSecretKey(key []byte) *Store {
+	if len(key) == 0 {
+		s.secretKey = nil
+		return s
+	}
+	cp := make([]byte, len(key))
+	copy(cp, key)
+	s.secretKey = cp
+	return s
+}
 
 // DB exposes the handle (for tests and maintenance code).
 func (s *Store) DB() *DB { return s.db }

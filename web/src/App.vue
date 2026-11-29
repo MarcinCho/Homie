@@ -1,6 +1,41 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { errorText, t } from './messages'
+import { resolveRoute } from './guard'
+import { useSession } from './stores/session'
+
+const session = useSession()
+const router = useRouter()
+const retrying = ref(false)
+
+async function retryBoot() {
+  retrying.value = true
+  try {
+    await session.bootstrap()
+    const target = resolveRoute(
+      { me: session.me, setupRequired: session.setupRequired },
+      typeof router.currentRoute.value.name === 'string' ? router.currentRoute.value.name : undefined,
+      Boolean(router.currentRoute.value.meta.public),
+    )
+    if (target !== true) await router.replace(target)
+  } catch (e) {
+    session.bootError = errorText(e)
+  } finally {
+    retrying.value = false
+  }
+}
+</script>
+
 <template>
   <v-app>
-    <router-view />
+    <v-main v-if="session.bootError" class="pa-4">
+      <v-alert type="error" variant="tonal" class="mx-auto" max-width="520">
+        <div class="mb-3">{{ session.bootError }}</div>
+        <v-btn color="error" variant="outlined" :loading="retrying" @click="retryBoot">{{ t.retry }}</v-btn>
+      </v-alert>
+    </v-main>
+    <router-view v-else />
   </v-app>
 </template>
 

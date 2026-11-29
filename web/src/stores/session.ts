@@ -1,5 +1,15 @@
 import { defineStore } from 'pinia'
 import { api, ApiError, setCsrfToken } from '../api/client'
+import { useAssistant } from './assistant'
+import { useImport } from './import'
+import { useMealPrepStore } from './mealprep'
+import { useMembers } from './members'
+import { useNutrition } from './nutrition'
+import { usePantry } from './pantry'
+import { usePlan } from './plan'
+import { useProducts } from './products'
+import { useRecipes } from './recipes'
+import { useShopping } from './shopping'
 
 export interface Me {
   user: { id: string; login: string; displayName: string }
@@ -14,12 +24,27 @@ interface Status {
 }
 
 export const useSession = defineStore('session', {
-  state: () => ({ me: null as Me | null, loaded: false, setupRequired: false }),
+  state: () => ({ me: null as Me | null, loaded: false, setupRequired: false, bootError: '' }),
   getters: {
     isAdmin: (s) => s.me?.role === 'admin',
   },
   actions: {
+    clearSession() {
+      this.me = null
+      setCsrfToken('')
+      useRecipes().$reset()
+      useProducts().$reset()
+      usePlan().$reset()
+      useShopping().$reset()
+      usePantry().$reset()
+      useNutrition().$reset()
+      useMealPrepStore().$reset()
+      useMembers().$reset()
+      useAssistant().$reset()
+      useImport().$reset()
+    },
     async bootstrap() {
+      this.bootError = ''
       const status = await api<Status>('GET', '/auth/status')
       this.setupRequired = status.setupRequired
       try {
@@ -70,8 +95,7 @@ export const useSession = defineStore('session', {
         await api('POST', '/auth/logout')
       } finally {
         // Always drop local state, even if the request failed (expired session, network).
-        this.me = null
-        setCsrfToken('')
+        this.clearSession()
       }
     },
   },

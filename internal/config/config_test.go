@@ -48,10 +48,28 @@ func TestLoadRejectsInvalid(t *testing.T) {
 		"bool":           {"MEALPLAN_COOKIE_SECURE": "maybe"},
 		"duration":       {"MEALPLAN_SESSION_IDLE": "soon"},
 		"max below idle": {"MEALPLAN_SESSION_IDLE": "48h", "MEALPLAN_SESSION_MAX": "24h"},
+		"bad proxy":      {"MEALPLAN_TRUSTED_PROXIES": "10.0.0.1,not-an-ip"},
+		"bad cidr":       {"MEALPLAN_TRUSTED_PROXIES": "10.0.0.1/99"},
 	}
 	for name, m := range cases {
 		if _, err := Load(env(m)); err == nil {
 			t.Errorf("%s: expected error", name)
 		}
+	}
+}
+
+func TestLoadTrustedProxiesAndSecretKey(t *testing.T) {
+	c, err := Load(env(map[string]string{
+		"MEALPLAN_TRUSTED_PROXIES": "10.0.0.0/8, 127.0.0.1",
+		"MEALPLAN_SECRET_KEY":      "super-secret-passphrase",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(c.TrustedProxies) != 2 {
+		t.Fatalf("expected 2 trusted proxies, got %d", len(c.TrustedProxies))
+	}
+	if len(c.SecretKey) != 32 {
+		t.Fatalf("expected 32-byte derived secret key, got %d", len(c.SecretKey))
 	}
 }

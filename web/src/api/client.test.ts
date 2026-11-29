@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { api, ApiError, setCsrfToken } from './client'
+import { api, ApiError, setCsrfToken, setOnUnauthenticated } from './client'
 
 function reply(status: number, body?: unknown, headers: Record<string, string> = {}) {
   return Promise.resolve(new Response(body === undefined ? null : JSON.stringify(body), { status, headers }))
@@ -8,6 +8,7 @@ function reply(status: number, body?: unknown, headers: Record<string, string> =
 afterEach(() => {
   vi.unstubAllGlobals()
   setCsrfToken('')
+  setOnUnauthenticated(null)
 })
 
 describe('api client', () => {
@@ -42,5 +43,30 @@ describe('api client', () => {
     const err = await api('GET', '/auth/me').catch((e) => e)
     expect(err).toBeInstanceOf(ApiError)
     expect(err.status).toBe(502)
+  })
+
+  it('normalizes lowercase methods for CSRF and skips HEAD/OPTIONS', async () => {
+    const fetchMock = vi.fn(() => reply(204))
+    vi.stubGlobal('fetch', fetchMock)
+    setCsrfToken('tok')
+    await api('post', '/recipes', { a: 1 })
+    await api('head', '/recipes')
+    const [, post] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    const [, head] = fetchMock.mock.calls[1] as unknown as [string, RequestInit]
+    expect(post.method).toBe('POST')
+    expect((post.headers as Record<string, string>)['X-CSRF-Token']).toBe('tok')
+    expect(head.method).toBe('HEAD')
+    expect((head.headers as Record<string, string>)['X-CSRF-Token']).toBeUndefined()
+  })
+
+  it('invokes onUnauthenticated for 401 outside auth endpoints', async () => {
+    const onUnauth = vi.fn()
+    setOnUnauthenticated(onUnauth)
+    vi.stubGlobal('fetch', vi.fn(() => reply(401, { code: 'unauthenticated', message: 'no' })))
+    await expect(api('GET', '/auth/me')).rejects.toBeInstanceOf(ApiError)
+    await expect(api('POST', '/auth/login', {})).rejects.toBeInstanceOf(ApiError)
+    expect(onUnauth).not.toHaveBeenCalled()
+    await expect(api('GET', '/recipes')).rejects.toBeInstanceOf(ApiError)
+    expect(onUnauth).toHaveBeenCalledTimes(1)
   })
 })

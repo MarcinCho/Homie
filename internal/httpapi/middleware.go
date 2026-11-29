@@ -3,7 +3,9 @@ package httpapi
 import (
 	"context"
 	"crypto/subtle"
+	"mime"
 	"net/http"
+	"runtime/debug"
 	"strings"
 
 	"mealplan/internal/auth"
@@ -49,7 +51,7 @@ func (s *Server) recoverer(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
 			if rec := recover(); rec != nil {
-				s.log.Error("panic", "path", r.URL.Path, "panic", rec)
+				s.log.Error("panic", "path", r.URL.Path, "panic", rec, "stack", string(debug.Stack()))
 				writeError(w, http.StatusInternalServerError, "internal", "internal server error")
 			}
 		}()
@@ -61,7 +63,8 @@ func (s *Server) recoverer(next http.Handler) http.Handler {
 // cross-site form posts (a "login CSRF") without needing a token before the user has a session.
 func (s *Server) public(h http.HandlerFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
+		mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+		if err != nil || mt != "application/json" {
 			writeError(w, http.StatusUnsupportedMediaType, "unsupported_media_type", "Content-Type must be application/json")
 			return
 		}

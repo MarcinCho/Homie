@@ -3,8 +3,11 @@ package httpapi
 import (
 	"encoding/json"
 	"errors"
+	"io"
 	"net"
 	"net/http"
+	"net/netip"
+	"strings"
 	"time"
 
 	"mealplan/internal/auth"
@@ -24,13 +27,47 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 		writeError(w, http.StatusBadRequest, "bad_request", "invalid JSON body")
 		return false
 	}
+	if err := dec.Decode(&struct{}{}); err != io.EOF {
+		writeError(w, http.StatusBadRequest, "bad_request", "invalid JSON body")
+		return false
+	}
 	return true
 }
 
-func clientIP(r *http.Request) string {
+func (s *Server) isTrustedProxy(ip netip.Addr) bool {
+	ip = ip.Unmap()
+	for _, pfx := range s.cfg.TrustedProxies {
+		if pfx.Contains(ip) {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Server) clientIP(r *http.Request) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
-		return r.RemoteAddr
+		host = r.RemoteAddr
+	}
+	remote, err := netip.ParseAddr(host)
+	if err != nil || !s.isTrustedProxy(remote) {
+		return host
+	}
+	xff := r.Header.Get("X-Forwarded-For")
+	if xff == "" {
+		return host
+	}
+	parts := strings.Split(xff, ",")
+	for i := len(parts) - 1; i >= 0; i-- {
+		cand := strings.TrimSpace(parts[i])
+		addr, err := netip.ParseAddr(cand)
+		if err != nil {
+			continue
+		}
+		addr = addr.Unmap()
+		if !s.isTrustedProxy(addr) {
+			return addr.String()
+		}
 	}
 	return host
 }
@@ -59,6 +96,10 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
+	if ok, retry := s.publicLimit.allow("setup:" + s.clientIP(r)); !ok {
+		s.fail(w, r, &auth.RateLimitedError{RetryAfter: retry})
+		return
+	}
 	var in struct {
 		HouseholdName string `json:"householdName"`
 		Login         string `json:"login"`
@@ -86,7 +127,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	g, err := s.auth.Login(r.Context(), in.Login, in.Password, clientIP(r))
+	g, err := s.auth.Login(r.Context(), in.Login, in.Password, s.clientIP(r))
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -165,6 +206,10 @@ func (s *Server) handleRevokeInvite(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleInviteInfo(w http.ResponseWriter, r *http.Request) {
+	if ok, retry := s.publicLimit.allow("invite-info:" + s.clientIP(r)); !ok {
+		s.fail(w, r, &auth.RateLimitedError{RetryAfter: retry})
+		return
+	}
 	info, err := s.auth.InviteInfo(r.Context(), r.PathValue("token"))
 	if err != nil {
 		s.fail(w, r, err)
@@ -176,6 +221,10 @@ func (s *Server) handleInviteInfo(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleAcceptInvite(w http.ResponseWriter, r *http.Request) {
+	if ok, retry := s.publicLimit.allow("invite-accept:" + s.clientIP(r)); !ok {
+		s.fail(w, r, &auth.RateLimitedError{RetryAfter: retry})
+		return
+	}
 	var in struct {
 		Login       string `json:"login"`
 		Password    string `json:"password"`

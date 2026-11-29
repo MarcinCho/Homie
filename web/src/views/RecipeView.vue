@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import { ApiError } from '../api/client'
@@ -49,8 +49,18 @@ const nutritionLine = computed(() => {
   return `${n.approximate ? t.approxPrefix + ' ' : ''}${formatMacros(v)} ${t.perPortion}`
 })
 
+const safeSourceUrl = computed(() => {
+  const raw = recipe.value?.sourceUrl ?? ''
+  try {
+    const parsed = new URL(raw)
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? raw : ''
+  } catch {
+    return ''
+  }
+})
+
 const sourceHost = computed(() => {
-  const url = recipe.value?.sourceUrl ?? ''
+  const url = safeSourceUrl.value || recipe.value?.sourceUrl || ''
   try {
     return new URL(url).hostname.replace(/^www\./, '')
   } catch {
@@ -58,14 +68,23 @@ const sourceHost = computed(() => {
   }
 })
 
-onMounted(async () => {
+let loadSeq = 0
+async function loadRecipe(targetId: string) {
+  const seq = ++loadSeq
+  recipe.value = null
+  error.value = ''
   if (nutrition.settings === null) nutrition.loadSettings().catch(() => {})
   try {
-    recipe.value = await recipes.get(id.value)
+    const loaded = await recipes.get(targetId)
+    if (seq === loadSeq) recipe.value = loaded
   } catch (e) {
-    error.value = e instanceof ApiError && e.status === 404 ? t.recipeNotFound : errorText(e)
+    if (seq === loadSeq) {
+      error.value = e instanceof ApiError && e.status === 404 ? t.recipeNotFound : errorText(e)
+    }
   }
-})
+}
+
+watch(id, (nextId) => { void loadRecipe(nextId) }, { immediate: true })
 </script>
 
 <template>
@@ -80,7 +99,7 @@ onMounted(async () => {
           <v-chip v-for="tag in recipe.tags" :key="tag" size="small">{{ tag }}</v-chip>
         </div>
         <div class="recipe-acts">
-          <span v-if="recipe.sourceUrl" class="source-line">{{ t.source }}: <a :href="recipe.sourceUrl" target="_blank" rel="noopener noreferrer" class="source">{{ sourceHost }}</a></span>
+          <span v-if="safeSourceUrl" class="source-line">{{ t.source }}: <a :href="safeSourceUrl" target="_blank" rel="noopener noreferrer" class="source">{{ sourceHost }}</a></span>
           <v-btn variant="outlined" prepend-icon="mdi-pencil-outline" :to="{ name: 'recipe-edit', params: { id: recipe.id } }">{{ t.editButton }}</v-btn>
         </div>
         <p v-if="nutritionLine" class="text-body-2 text-medium-emphasis nutrition">{{ nutritionLine }}</p>

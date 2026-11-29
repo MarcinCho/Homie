@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { resolveRoute } from './guard'
 import { useSession } from './stores/session'
 import { isStaleChunk } from './chunks'
+import { errorText } from './messages'
 import AppShell from './layouts/AppShell.vue'
 import LoginView from './views/LoginView.vue'
 import TodayView from './views/TodayView.vue'
@@ -58,7 +59,14 @@ export const router = createRouter({
 
 router.beforeEach(async (to) => {
   const session = useSession()
-  if (!session.loaded) await session.bootstrap()
+  if (!session.loaded) {
+    try {
+      await session.bootstrap()
+    } catch (e) {
+      session.bootError = errorText(e)
+      return true
+    }
+  }
   return resolveRoute(
     { me: session.me, setupRequired: session.setupRequired },
     to.name as string | undefined,

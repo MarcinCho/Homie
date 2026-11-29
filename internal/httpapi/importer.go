@@ -76,6 +76,10 @@ func (s *Server) handleImportText(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
+	if ok, retry := s.textImportLimit.allow(principalFrom(r).UserID); !ok {
+		s.fail(w, r, &auth.RateLimitedError{RetryAfter: retry})
+		return
+	}
 	d, err := s.deps.Importer.Import(r.Context(), importer.Source{Kind: importer.KindText, Text: in.Text})
 	if err != nil {
 		s.fail(w, r, err)
@@ -84,13 +88,16 @@ func (s *Server) handleImportText(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, toDraftJSON(d))
 }
 
+const importLimiterMaxEntries = 10000
+
 // limiter allows max calls per key in a sliding window. It keeps the server from being used to probe the network.
 type limiter struct {
-	mu     sync.Mutex
-	hits   map[string][]time.Time
-	max    int
-	window time.Duration
-	now    func() time.Time
+	mu        sync.Mutex
+	hits      map[string][]time.Time
+	max       int
+	window    time.Duration
+	now       func() time.Time
+	lastSweep time.Time
 }
 
 func newLimiter(max int, window time.Duration) *limiter {
@@ -101,9 +108,20 @@ func (l *limiter) allow(key string) (bool, time.Duration) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	now := l.now()
-	kept := l.hits[key][:0]
-	for _, t := range l.hits[key] {
-		if t.After(now.Add(-l.window)) {
+	cutoff := now.Add(-l.window)
+	if len(l.hits) > 1000 && now.Sub(l.lastSweep) > l.window {
+		l.sweepLocked(cutoff, now)
+	}
+	existing, exists := l.hits[key]
+	if !exists && len(l.hits) >= importLimiterMaxEntries {
+		l.sweepLocked(cutoff, now)
+		if len(l.hits) >= importLimiterMaxEntries {
+			l.evictOldestLocked()
+		}
+	}
+	kept := existing[:0]
+	for _, t := range existing {
+		if t.After(cutoff) {
 			kept = append(kept, t)
 		}
 	}
@@ -113,4 +131,40 @@ func (l *limiter) allow(key string) (bool, time.Duration) {
 	}
 	l.hits[key] = append(kept, now)
 	return true, 0
+}
+
+func (l *limiter) sweepLocked(cutoff, now time.Time) {
+	l.lastSweep = now
+	for k, ts := range l.hits {
+		hasFresh := false
+		for _, t := range ts {
+			if t.After(cutoff) {
+				hasFresh = true
+				break
+			}
+		}
+		if !hasFresh {
+			delete(l.hits, k)
+		}
+	}
+}
+
+func (l *limiter) evictOldestLocked() {
+	var oldestKey string
+	var oldest time.Time
+	first := true
+	for k, ts := range l.hits {
+		var latest time.Time
+		if len(ts) > 0 {
+			latest = ts[len(ts)-1]
+		}
+		if first || latest.Before(oldest) {
+			oldestKey = k
+			oldest = latest
+			first = false
+		}
+	}
+	if !first {
+		delete(l.hits, oldestKey)
+	}
 }

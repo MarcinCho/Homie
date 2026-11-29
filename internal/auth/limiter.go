@@ -5,16 +5,21 @@ import (
 	"time"
 )
 
-const limiterForget = time.Hour
+const (
+	limiterForget     = time.Hour
+	limiterMaxEntries = 10000
+	limiterSweepGap   = 5 * time.Minute
+)
 
 // Limiter throttles repeated failures per key. State is in memory (per process).
 type Limiter struct {
-	mu      sync.Mutex
-	now     func() time.Time
-	maxFree int
-	base    time.Duration
-	max     time.Duration
-	entries map[string]*limiterEntry
+	mu        sync.Mutex
+	now       func() time.Time
+	maxFree   int
+	base      time.Duration
+	max       time.Duration
+	entries   map[string]*limiterEntry
+	lastSweep time.Time
 }
 
 type limiterEntry struct {
@@ -51,8 +56,17 @@ func (l *Limiter) Fail(key string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	now := l.now()
+	if len(l.entries) > 1000 && now.Sub(l.lastSweep) > limiterSweepGap {
+		l.sweepLocked(now)
+	}
 	e := l.entries[key]
 	if e == nil {
+		if len(l.entries) >= limiterMaxEntries {
+			l.sweepLocked(now)
+			if len(l.entries) >= limiterMaxEntries {
+				l.evictOldestLocked()
+			}
+		}
 		e = &limiterEntry{}
 		l.entries[key] = e
 	}
@@ -72,12 +86,30 @@ func (l *Limiter) Fail(key string) {
 		}
 		e.lockedUntil = now.Add(d)
 	}
-	if len(l.entries) > 10000 {
-		for k, v := range l.entries {
-			if now.Sub(v.lastFail) > limiterForget {
-				delete(l.entries, k)
-			}
+}
+
+func (l *Limiter) sweepLocked(now time.Time) {
+	l.lastSweep = now
+	for k, v := range l.entries {
+		if now.Sub(v.lastFail) > limiterForget {
+			delete(l.entries, k)
 		}
+	}
+}
+
+func (l *Limiter) evictOldestLocked() {
+	var oldestKey string
+	var oldestTime time.Time
+	first := true
+	for k, v := range l.entries {
+		if first || v.lastFail.Before(oldestTime) {
+			oldestKey = k
+			oldestTime = v.lastFail
+			first = false
+		}
+	}
+	if !first {
+		delete(l.entries, oldestKey)
 	}
 }
 

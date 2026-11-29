@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { useSession } from './session'
+import { useProducts } from './products'
+import { useRecipes } from './recipes'
 import { ApiError } from '../api/client'
 
 const me = {
@@ -124,8 +126,14 @@ describe('session store', () => {
       'POST /api/v1/auth/logout': () => json(500, { code: 'internal', message: 'x' }),
     }))
     const s = useSession()
+    const products = useProducts()
+    const recipes = useRecipes()
+    products.loaded = true
+    recipes.loaded = true
     s.me = me as never
     await s.logout().catch(() => {})
     expect(s.me).toBeNull()
+    expect(products.loaded).toBe(false)
+    expect(recipes.loaded).toBe(false)
   })
 })

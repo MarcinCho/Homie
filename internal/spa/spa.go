@@ -24,6 +24,9 @@ type file struct {
 // compressible lists the text types worth gzipping; fonts and images are already compressed.
 var compressible = map[string]bool{".js": true, ".css": true, ".html": true, ".svg": true, ".json": true, ".md": true, ".txt": true, ".webmanifest": true}
 
+// types the Go mime table may lack: minimal images (Docker) have no /etc/mime.types.
+var extraTypes = map[string]string{".webmanifest": "application/manifest+json"}
+
 func load(fsys fs.FS) (map[string]*file, error) {
 	files := map[string]*file{}
 	err := fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
@@ -36,7 +39,11 @@ func load(fsys fs.FS) (map[string]*file, error) {
 		}
 		ext := path.Ext(p)
 		sum := sha256.Sum256(data)
-		f := &file{data: data, ctype: mime.TypeByExtension(ext), etag: `"` + hex.EncodeToString(sum[:8]) + `"`}
+		ctype := extraTypes[ext]
+		if ctype == "" {
+			ctype = mime.TypeByExtension(ext)
+		}
+		f := &file{data: data, ctype: ctype, etag: `"` + hex.EncodeToString(sum[:8]) + `"`}
 		if f.ctype == "" {
 			f.ctype = http.DetectContentType(data)
 		}

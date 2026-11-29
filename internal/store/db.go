@@ -2,10 +2,12 @@
 package store
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 	_ "modernc.org/sqlite"
@@ -35,8 +37,14 @@ func Open(driver, dsn string) (*DB, error) {
 	}
 	if driver == "sqlite" {
 		sdb.SetMaxOpenConns(1) // SQLite allows a single writer; avoids SQLITE_BUSY
+	} else {
+		sdb.SetMaxOpenConns(25)
+		sdb.SetMaxIdleConns(10)
+		sdb.SetConnMaxLifetime(30 * time.Minute)
 	}
-	if err := sdb.Ping(); err != nil {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := sdb.PingContext(ctx); err != nil {
 		_ = sdb.Close()
 		return nil, err
 	}
@@ -61,15 +69,25 @@ func (d *DB) Rebind(q string) string {
 	return b.String()
 }
 
-// sqliteDSN makes sure foreign keys are enforced; SQLite leaves them off by default and the
-// setting is per connection, so it has to travel with the DSN.
+// sqliteDSN ensures per-connection pragmas (foreign_keys, busy_timeout, and WAL for file DBs) are set.
 func sqliteDSN(dsn string) string {
-	if strings.Contains(dsn, "foreign_keys") {
+	var add []string
+	if !strings.Contains(dsn, "foreign_keys") {
+		add = append(add, "_pragma=foreign_keys(1)")
+	}
+	if !strings.Contains(dsn, "busy_timeout") {
+		add = append(add, "_pragma=busy_timeout(5000)")
+	}
+	isMem := strings.Contains(dsn, ":memory:") || strings.Contains(dsn, "mode=memory")
+	if !isMem && !strings.Contains(dsn, "journal_mode") {
+		add = append(add, "_pragma=journal_mode(WAL)")
+	}
+	if len(add) == 0 {
 		return dsn
 	}
 	sep := "?"
 	if strings.Contains(dsn, "?") {
 		sep = "&"
 	}
-	return dsn + sep + "_pragma=foreign_keys(1)"
+	return dsn + sep + strings.Join(add, "&")
 }

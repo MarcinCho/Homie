@@ -33,6 +33,15 @@ func (s *Store) DeleteSession(ctx context.Context, id string) error {
 	return s.exec(ctx, s.db, `DELETE FROM session WHERE id = ?`, id)
 }
 
+// PurgeExpired removes expired sessions and expired or already-used invitations.
+func (s *Store) PurgeExpired(ctx context.Context, now time.Time) error {
+	cutoff := ts(now)
+	if err := s.exec(ctx, s.db, `DELETE FROM session WHERE expires_at <= ?`, cutoff); err != nil {
+		return err
+	}
+	return s.exec(ctx, s.db, `DELETE FROM invite WHERE used_at IS NOT NULL OR expires_at <= ?`, cutoff)
+}
+
 func (s *Store) InsertAudit(ctx context.Context, e domain.AuditEvent) error {
 	var hid, uid any
 	if e.HouseholdID != "" {

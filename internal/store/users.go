@@ -111,7 +111,7 @@ func (s *Store) RoleOf(ctx context.Context, userID, householdID string) (domain.
 
 func (s *Store) ListMembers(ctx context.Context, householdID string) ([]domain.Member, error) {
 	rows, err := s.db.QueryContext(ctx, s.db.Rebind(
-		`SELECT u.id, u.login, u.password_hash, u.display_name, u.created_at, m.role
+		`SELECT u.id, u.login, u.display_name, u.created_at, m.role
 		   FROM membership m JOIN app_user u ON u.id = m.user_id
 		  WHERE m.household_id = ? ORDER BY u.display_name, u.id`), householdID)
 	if err != nil {
@@ -123,7 +123,7 @@ func (s *Store) ListMembers(ctx context.Context, householdID string) ([]domain.M
 		var m domain.Member
 		var created int64
 		var role string
-		if err := rows.Scan(&m.User.ID, &m.User.Login, &m.User.PasswordHash, &m.User.DisplayName, &created, &role); err != nil {
+		if err := rows.Scan(&m.User.ID, &m.User.Login, &m.User.DisplayName, &created, &role); err != nil {
 			return nil, err
 		}
 		m.User.CreatedAt = fromTS(created)

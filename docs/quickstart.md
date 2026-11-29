@@ -77,6 +77,15 @@ docker run -d --name mealplan --restart unless-stopped \
 
 Szczegóły (certyfikaty, udostępnianie maszyny domownikom) opisuje [Wdrożenie selfhost z Tailscale](deployment-selfhost.md).
 
+## Mealplan jako aplikacja na telefonie
+
+Strona instaluje się na ekranie początkowym jak aplikacja (PWA): z własną ikoną, bez paska adresu i z dolną nawigacją nad paskiem home iPhone'a. Najpierw ustaw dostęp przez HTTPS (sekcja wyżej), potem:
+
+- **iPhone (Safari):** otwórz adres Mealplana, stuknij Udostępnij, potem „Do ekranu początkowego” i Dodaj.
+- **Android (Chrome):** otwórz adres, menu ⋮, potem „Zainstaluj aplikację” albo „Dodaj do ekranu głównego”.
+
+Zainstalowana aplikacja ma osobną sesję od przeglądarki, więc za pierwszym razem zaloguj się ponownie. Do działania potrzebuje połączenia z serwerem, trybu offline nie ma. Ikony powstają z logo; jak je odtworzyć, opisuje `web/icons/README.md`.
+
 ## Docker Compose
 
 W katalogu głównym repozytorium leży plik `docker-compose.yml` z tą samą konfiguracją (budowanie lokalne, wolumen `mealplan-data`, port tylko na `127.0.0.1`, `restart: unless-stopped`):

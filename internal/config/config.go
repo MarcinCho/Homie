@@ -2,8 +2,11 @@
 package config
 
 import (
+	"crypto/sha256"
 	"fmt"
+	"net/netip"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -15,13 +18,15 @@ const (
 )
 
 type Config struct {
-	Mode         Mode
-	Addr         string
-	DBDriver     string // "sqlite" or "postgres"
-	DBDSN        string
-	CookieSecure bool
-	SessionIdle  time.Duration
-	SessionMax   time.Duration
+	Mode           Mode
+	Addr           string
+	DBDriver       string // "sqlite" or "postgres"
+	DBDSN          string
+	CookieSecure   bool
+	SessionIdle    time.Duration
+	SessionMax     time.Duration
+	TrustedProxies []netip.Prefix
+	SecretKey      []byte
 }
 
 const defaultSQLiteDSN = "file:mealplan.db?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)"
@@ -70,7 +75,42 @@ func Load(getenv func(string) string) (Config, error) {
 	if c.SessionMax < c.SessionIdle {
 		return Config{}, fmt.Errorf("MEALPLAN_SESSION_MAX must not be shorter than MEALPLAN_SESSION_IDLE")
 	}
+	if v := getenv("MEALPLAN_TRUSTED_PROXIES"); v != "" {
+		proxies, err := parseTrustedProxies(v)
+		if err != nil {
+			return Config{}, fmt.Errorf("MEALPLAN_TRUSTED_PROXIES: %w", err)
+		}
+		c.TrustedProxies = proxies
+	}
+	if v := getenv("MEALPLAN_SECRET_KEY"); v != "" {
+		sum := sha256.Sum256([]byte(v))
+		c.SecretKey = sum[:]
+	}
 	return c, nil
+}
+
+func parseTrustedProxies(raw string) ([]netip.Prefix, error) {
+	var out []netip.Prefix
+	for _, part := range strings.Split(raw, ",") {
+		p := strings.TrimSpace(part)
+		if p == "" {
+			continue
+		}
+		if strings.Contains(p, "/") {
+			pfx, err := netip.ParsePrefix(p)
+			if err != nil {
+				return nil, fmt.Errorf("invalid CIDR %q: %w", p, err)
+			}
+			out = append(out, pfx.Masked())
+		} else {
+			ip, err := netip.ParseAddr(p)
+			if err != nil {
+				return nil, fmt.Errorf("invalid IP %q: %w", p, err)
+			}
+			out = append(out, netip.PrefixFrom(ip, ip.BitLen()))
+		}
+	}
+	return out, nil
 }
 
 func parseDuration(getenv func(string) string, key string, dst *time.Duration) error {

@@ -77,7 +77,7 @@ async function logout() {
       <span v-if="lgAndUp" class="household-name text-body-2 text-medium-emphasis mr-3" :title="householdName">{{ householdName }}</span>
       <v-menu v-model="menuOpen" :close-on-content-click="false">
         <template #activator="{ props }">
-          <v-btn v-bind="props" icon variant="text" :title="t.account">
+          <v-btn v-bind="props" icon variant="text" :title="t.account" :aria-label="t.account">
             <span class="avatar-btn">{{ initial(session.me?.user.displayName ?? '') }}</span>
           </v-btn>
         </template>
@@ -109,7 +109,7 @@ async function logout() {
     </div>
   </v-app-bar>
 
-  <v-main>
+  <v-main class="shell-main">
     <v-container class="py-4 content">
       <router-view v-slot="{ Component }">
         <transition name="page" mode="out-in"><component :is="Component" /></transition>
@@ -155,7 +155,11 @@ async function logout() {
   background: rgb(var(--v-theme-primary)); color: rgb(var(--v-theme-on-primary));
 }
 .shell-bar { border-bottom: 1px solid var(--mp-line); }
-.bar-inner { display: flex; align-items: center; gap: 24px; width: 100%; max-width: var(--mp-content-max); margin: 0 auto; padding: 0 16px; }
+.bar-inner {
+  display: flex; align-items: center; gap: 24px; width: 100%; max-width: var(--mp-content-max); margin: 0 auto;
+  /* iPhone w poziomie: nie wchodzimy pod wycięcie ekranu (viewport-fit=cover w index.html) */
+  padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+}
 .brand { flex: none; }
 .top-nav { display: flex; align-items: center; gap: 4px; }
 .nav-link {
@@ -165,8 +169,18 @@ async function logout() {
 .nav-link:hover { background: rgba(var(--v-theme-on-surface), 0.06); }
 .nav-link.on { background: rgb(var(--v-theme-surface-variant)); font-weight: 700; }
 .household-name { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.content { max-width: var(--mp-content-max); margin-inline: auto; }
-.bottom-nav { background: rgb(var(--v-theme-surface)) !important; border-top: 1px solid var(--mp-line); }
+.content {
+  max-width: var(--mp-content-max); margin-inline: auto;
+  padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right));
+}
+/* Pasek home iPhone'a: dolna nawigacja rośnie o strefę bezpieczną, a treść odsuwa się o tyle samo. */
+.shell-main { padding-bottom: calc(var(--v-layout-bottom) + env(safe-area-inset-bottom)); }
+.bottom-nav {
+  background: rgb(var(--v-theme-surface)) !important; border-top: 1px solid var(--mp-line);
+  /* Vuetify ustawia wysokość inline (72px); dokładamy pasek home pod zakładkami. */
+  height: calc(72px + env(safe-area-inset-bottom)) !important;
+  padding-bottom: env(safe-area-inset-bottom);
+}
 .nav-item {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; flex: 1; min-width: 0;
   margin: 8px 2px; border-radius: var(--mp-radius-control); font-size: 11px; font-weight: 500;

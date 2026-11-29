@@ -2,6 +2,7 @@
 package httpapi
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
 	"time"
@@ -20,15 +21,16 @@ import (
 
 // Deps carries the use-case services the handlers call.
 type Deps struct {
-	Recipes   *recipe.Service
-	Products  *product.Service
-	Plan      *plan.Service
-	Shopping  *shopping.Service
-	Nutrition *nutrition.Service
-	Pantry    *pantry.Service
-	MealPrep  *mealprep.Service
-	Importer  Importer
-	Assistant *assistant.Service
+	Recipes     *recipe.Service
+	Products    *product.Service
+	Plan        *plan.Service
+	Shopping    *shopping.Service
+	Nutrition   *nutrition.Service
+	Pantry      *pantry.Service
+	MealPrep    *mealprep.Service
+	Importer    Importer
+	Assistant   *assistant.Service
+	HealthCheck func(context.Context) error
 }
 
 type Server struct {
@@ -38,11 +40,22 @@ type Server struct {
 	static http.Handler
 	log    *slog.Logger
 
-	importLimit *limiter
+	importLimit     *limiter
+	textImportLimit *limiter
+	publicLimit     *limiter
 }
 
 func New(a *auth.Service, d Deps, cfg config.Config, static http.Handler, log *slog.Logger) *Server {
-	return &Server{auth: a, deps: d, cfg: cfg, static: static, log: log, importLimit: newLimiter(10, time.Minute)}
+	return &Server{
+		auth:            a,
+		deps:            d,
+		cfg:             cfg,
+		static:          static,
+		log:             log,
+		importLimit:     newLimiter(10, time.Minute),
+		textImportLimit: newLimiter(60, time.Minute),
+		publicLimit:     newLimiter(20, time.Minute),
+	}
 }
 
 type route struct {
@@ -136,6 +149,7 @@ func (s *Server) Routes() []string {
 
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", s.handleHealthz)
 	for _, r := range s.routes() {
 		mux.Handle(r.pattern, r.handler)
 	}
@@ -144,4 +158,16 @@ func (s *Server) Handler() http.Handler {
 	})
 	mux.Handle("/", s.static)
 	return s.recoverer(s.securityHeaders(mux))
+}
+
+func (s *Server) handleHealthz(w http.ResponseWriter, r *http.Request) {
+	if s.deps.HealthCheck != nil {
+		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		defer cancel()
+		if err := s.deps.HealthCheck(ctx); err != nil {
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"status": "unavailable"})
+			return
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
