@@ -448,10 +448,13 @@ func (s *Service) Summary(ctx context.Context, householdID, month string) (domai
 	return s.repo.PaymentSummary(ctx, householdID, month)
 }
 
-// nextDueDate shifts dueDate (or today if nil) by interval months/years, clamping to end of month.
+// nextDueDate shifts the base date by interval months/years, clamping to the end
+// of the month. The base is max(dueDate, today): a recurring payment paid LATE
+// anchors the next due date at today (like tasks do), so it does not create a
+// cascade of overdue instances the user has to click through one by one.
 func nextDueDate(dueDate *string, today string, interval int, unit string) string {
 	baseStr := today
-	if dueDate != nil && *dueDate != "" {
+	if dueDate != nil && *dueDate != "" && *dueDate > today {
 		baseStr = *dueDate
 	}
 	base, err := time.Parse(dateLayout, baseStr)

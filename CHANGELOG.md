@@ -58,6 +58,13 @@
 - Dialog sprzętu: gwarancja w trzech wzajemnie wykluczających trybach (bez / na czas w miesiącach lub latach / do daty) oraz **paragon z Sejfu** (select z listy dokumentów; wrażliwy paragon może podpiąć tylko administrator — błąd pokazywany w dialogu, nic się nie zapisuje).
 - Integracje: piąty blok pulpitu „Gwarancje sprzętów" (okno 30 dni) i piąty rodzaj zdarzeń w kalendarzu. Na telefonie Sprzęty w menu awatara, na desktopie w pasku po Płatnościach.
 
+### Poprawki po audycie kodu
+
+- **Pliki sejfu zapisywane atomowo** (zapis tymczasowy + rename): kopia zapasowa tarująca katalog plików przy działającym serwerze widzi cały nowy plik albo stary, nigdy w połowie zapisu — odtworzenie nie może wydać uszkodzonego dokumentu.
+- **Przegląd dnia przycinany do 3500 bajtów**: Web Push ogranicza payload do ~4 KiB; jeden bardzo długi dzień kończył się milczącą porażką całego powiadomienia, teraz treść jest przycinana bez rocinania znaków UTF-8 (z wielokropkiem).
+- **Cykliczne płatności liczą następny termin jak zadania** — od `max(termin, dziś)`: zapłacona późno pozycja nie tworzy kaskady zaległych rat do odklikiwania (wcześniej następna rata wychodziła z zaległej daty, czyli od razu po terminie).
+- **Kontakt VAPID** powiadomień push to teraz prawdziwy adres (`marcin.chowaniec@outlook.com`) zamiast `mailto:homie@localhost`.
+
 ### Fundamenty bezpieczeństwa (Etap 1)
 
 - **Sejf danych (`internal/vault`)**: szyfrowanie w spoczynku jest zawsze włączone. Klucz serwera (KEK, 32 bajty) przychodzi z `HOMIE_MASTER_KEY` (base64) albo `HOMIE_MASTER_KEY_FILE`; gdy obu brak, pierwsze uruchomienie generuje plik `homie.key` (0600) obok pliku bazy z ostrzeżeniem w logu. Sekrety gospodarstwa szyfruje losowy klucz per gospodarstwo (DEK), w bazie leżący wyłącznie zawinięty KEK-iem (nowa tabela `household_key`, tworzona leniwie).

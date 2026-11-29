@@ -109,6 +109,8 @@ type Files struct {
 func NewFiles(dir string) *Files { return &Files{dir: dir} }
 
 // Save zapisuje szyfrogram pod kluczem storage: katalogi 0700, plik 0600.
+// Zapis tymczasowy + rename — kopia zapasowa, która taruje katalog plików przy
+// działającym serwerze, widzi albo stary, albo cały nowy plik, nigdy w połowie.
 func (f *Files) Save(key string, data []byte) error {
 	p, err := f.path(key)
 	if err != nil {
@@ -117,7 +119,15 @@ func (f *Files) Save(key string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 		return err
 	}
-	return os.WriteFile(p, data, 0o600)
+	tmp := p + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+		return err
+	}
+	if err := os.Rename(tmp, p); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	return nil
 }
 
 // Read wczytuje szyfrogram.

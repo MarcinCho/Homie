@@ -3,6 +3,7 @@ package reminders
 import (
 	"fmt"
 	"strings"
+	"unicode/utf8"
 
 	"mealplan/internal/domain"
 )
@@ -79,7 +80,23 @@ func BuildDigest(data domain.ReminderDigestData, today string) (title, body stri
 		return "", ""
 	}
 
-	return fmt.Sprintf("Homie — przegląd dnia (%s)", today), strings.Join(sections, "\n")
+	title = fmt.Sprintf("Homie — przegląd dnia (%s)", today)
+	return title, truncateUTF8(strings.Join(sections, "\n"), maxDigestBytes)
+}
+
+// maxDigestBytes: Web Push (RFC 8291) ogranicza payload do ~4 KiB. Przycinamy do
+// bezpiecznego limitu, żeby jeden bardzo długi dzień nie zablokował powiadomienia.
+const maxDigestBytes = 3500
+
+// truncateUTF8 przcina tekst bez rocinania znaku UTF-8 i dokleja wielokropek.
+func truncateUTF8(s string, max int) string {
+	if len(s) <= max {
+		return s
+	}
+	for max > 0 && !utf8.RuneStart(s[max]) {
+		max--
+	}
+	return s[:max] + "…"
 }
 
 func slotLabelPL(s domain.Slot) string {

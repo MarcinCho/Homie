@@ -263,3 +263,22 @@ func TestSchedulerTickOncePerDayAndHourMatch(t *testing.T) {
 		t.Fatalf("expected 2 requests on next day, got %d", len(mc.reqs))
 	}
 }
+
+// Jeden bardzo długi dzień nie może przekroczyć limitu payloadu Web Push (~4 KiB):
+// przegląd jest przycinany bez rocinania znaków UTF-8 i kończy się wielokropkiem.
+func TestBuildDigestTruncatesLongBodies(t *testing.T) {
+	long := strings.Repeat("ą", 4000) // 8000 bajtów
+	data := domain.ReminderDigestData{
+		TasksDueToday: []domain.CalendarTask{{Title: long, AssigneeName: "Ala"}},
+	}
+	title, body := reminders.BuildDigest(data, "2026-11-29")
+	if title == "" {
+		t.Fatal("title expected")
+	}
+	if len(body) > 3503 { // 3500 bajtów + wielokropek (3 bajty UTF-8)
+		t.Fatalf("body not truncated: %d bytes", len(body))
+	}
+	if !strings.HasSuffix(body, "…") {
+		t.Fatal("ellipsis expected at the end of a truncated body")
+	}
+}

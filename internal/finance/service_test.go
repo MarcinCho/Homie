@@ -70,13 +70,13 @@ func TestRecurrenceMonthYearAndEndOfMonthClamping(t *testing.T) {
 	svc, hh, u := newTestService(t, now)
 	ctx := context.Background()
 
-	// 1. Month clamping: 2026-01-31 + 1 month -> 2026-02-28
+	// 1. Month clamping on an on-time payment: 2027-01-31 + 1 month -> 2027-02-28
 	p1, err := svc.Create(ctx, hh, u, finance.CreateInput{
 		Title:         "Czynsz",
 		Direction:     "out",
 		AmountCents:   200000,
 		Category:      "housing",
-		DueDate:       strPtr("2026-01-31"),
+		DueDate:       strPtr("2027-01-31"),
 		RecurInterval: intPtr(1),
 		RecurUnit:     strPtr("month"),
 	})
@@ -89,20 +89,20 @@ func TestRecurrenceMonthYearAndEndOfMonthClamping(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res1.Next == nil || res1.Next.DueDate == nil || *res1.Next.DueDate != "2026-02-28" {
-		t.Fatalf("expected next due 2026-02-28, got %+v", res1.Next)
+	if res1.Next == nil || res1.Next.DueDate == nil || *res1.Next.DueDate != "2027-02-28" {
+		t.Fatalf("expected next due 2027-02-28, got %+v", res1.Next)
 	}
 	if res1.Payment.PaidOn == nil || *res1.Payment.PaidOn != "2026-11-10" || res1.Payment.PaidBy == nil || *res1.Payment.PaidBy != u {
 		t.Fatalf("expected paid_on=2026-11-10 and paid_by=%s, got %+v", u, res1.Payment)
 	}
 
-	// 2. Year clamping: 2024-02-29 + 1 year -> 2025-02-28
+	// 2. Year clamping on a leap day: 2028-02-29 + 1 year -> 2029-02-28
 	p2, err := svc.Create(ctx, hh, u, finance.CreateInput{
 		Title:         "OC",
 		Direction:     "out",
 		AmountCents:   120000,
 		Category:      "insurance",
-		DueDate:       strPtr("2024-02-29"),
+		DueDate:       strPtr("2028-02-29"),
 		RecurInterval: intPtr(1),
 		RecurUnit:     strPtr("year"),
 	})
@@ -115,8 +115,8 @@ func TestRecurrenceMonthYearAndEndOfMonthClamping(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res2.Next == nil || res2.Next.DueDate == nil || *res2.Next.DueDate != "2025-02-28" {
-		t.Fatalf("expected next due 2025-02-28, got %+v", res2.Next)
+	if res2.Next == nil || res2.Next.DueDate == nil || *res2.Next.DueDate != "2029-02-28" {
+		t.Fatalf("expected next due 2029-02-28, got %+v", res2.Next)
 	}
 
 	// 3. No due_date -> next due_date from today (2026-11-10 + 1 month -> 2026-12-10)
@@ -141,6 +141,29 @@ func TestRecurrenceMonthYearAndEndOfMonthClamping(t *testing.T) {
 	}
 	if res3.Next == nil || res3.Next.DueDate == nil || *res3.Next.DueDate != "2026-12-10" {
 		t.Fatalf("expected next due 2026-12-10, got %+v", res3.Next)
+	}
+
+	// 4. Zaległa pozycja: zapłacona późno liczy następny termin od DZIŚ (max(due, dziś)),
+	// nie od zaległej daty — bez kaskady zaległych rat do odklikiwania.
+	p4, err := svc.Create(ctx, hh, u, finance.CreateInput{
+		Title:         "Zaległy abonament",
+		Direction:     "out",
+		AmountCents:   4900,
+		DueDate:       strPtr("2026-01-31"),
+		RecurInterval: intPtr(1),
+		RecurUnit:     strPtr("month"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res4, err := svc.Patch(ctx, hh, u, p4.ID, finance.PatchInput{
+		Status: finance.Opt[string]{Set: true, Value: "paid"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res4.Next == nil || res4.Next.DueDate == nil || *res4.Next.DueDate != "2026-12-10" {
+		t.Fatalf("expected overdue-anchored next due 2026-12-10, got %+v", res4.Next)
 	}
 }
 

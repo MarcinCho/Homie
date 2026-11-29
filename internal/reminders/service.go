@@ -22,7 +22,7 @@ import (
 const (
 	maxEndpointLen  = 2048
 	maxKeyLen       = 512
-	vapidSubscriber = "mailto:homie@localhost"
+	vapidSubscriber = "mailto:marcin.chowaniec@outlook.com"
 	pushTTLSeconds  = 3600
 	docWindowDays   = 7
 )

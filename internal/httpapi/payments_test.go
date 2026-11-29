@@ -83,7 +83,9 @@ func TestPaymentsEndToEnd(t *testing.T) {
 	}
 	var patched paymentResp
 	decode(t, rec, &patched)
-	if patched.Status != "paid" || patched.PaidOn == nil || *patched.PaidOn != "2026-10-26" || patched.Next == nil || *patched.Next.DueDate != "2026-11-25" {
+	// Late payment: the clock is 2026-11-01, rent was due 2026-10-25, so the
+	// next instance anchors at TODAY (max(due, today)) -> 2026-12-01.
+	if patched.Status != "paid" || patched.PaidOn == nil || *patched.PaidOn != "2026-10-26" || patched.Next == nil || *patched.Next.DueDate != "2026-12-01" {
 		t.Fatalf("unexpected patch paid response: %+v", patched)
 	}
 
