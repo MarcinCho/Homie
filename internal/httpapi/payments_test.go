@@ -29,14 +29,14 @@ func TestPaymentsEndToEnd(t *testing.T) {
 
 	// 1. Create recurring expense + one-off income + another expense.
 	rec := c.do("POST", "/api/v1/payments", map[string]any{
-		"title":          "Czynsz",
-		"direction":      "out",
+		"title":         "Czynsz",
+		"direction":     "out",
 		"amountCents":   250000,
-		"category":       "housing",
+		"category":      "housing",
 		"dueDate":       "2026-10-25",
 		"recurInterval": 1,
 		"recurUnit":     "month",
-		"notes":          "wspólnota",
+		"notes":         "wspólnota",
 	})
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("create recurring: %d %s", rec.Code, rec.Body)
@@ -75,7 +75,7 @@ func TestPaymentsEndToEnd(t *testing.T) {
 
 	// PATCH paid with recurrence creates next pending instance.
 	rec = c.do("PATCH", "/api/v1/payments/"+rent.ID, map[string]any{
-		"status":  "paid",
+		"status": "paid",
 		"paidOn": "2026-10-26",
 	})
 	if rec.Code != http.StatusOK {
@@ -89,15 +89,15 @@ func TestPaymentsEndToEnd(t *testing.T) {
 
 	// Pay the spawned November rent as well, plus November salary (in) and November electricity (out).
 	if r := c.do("PATCH", "/api/v1/payments/"+patched.Next.ID, map[string]any{
-		"status":  "paid",
+		"status": "paid",
 		"paidOn": "2026-11-01",
 	}); r.Code != http.StatusOK {
 		t.Fatalf("pay nov rent: %d %s", r.Code, r.Body)
 	}
 
 	rec = c.do("POST", "/api/v1/payments", map[string]any{
-		"title":        "Pensja",
-		"direction":    "in",
+		"title":       "Pensja",
+		"direction":   "in",
 		"amountCents": 800000,
 	})
 	if rec.Code != http.StatusCreated {
@@ -106,17 +106,17 @@ func TestPaymentsEndToEnd(t *testing.T) {
 	var salary paymentResp
 	decode(t, rec, &salary)
 	if r := c.do("PATCH", "/api/v1/payments/"+salary.ID, map[string]any{
-		"status":  "paid",
+		"status": "paid",
 		"paidOn": "2026-11-05",
 	}); r.Code != http.StatusOK {
 		t.Fatalf("pay salary: %d %s", r.Code, r.Body)
 	}
 
 	rec = c.do("POST", "/api/v1/payments", map[string]any{
-		"title":        "Prąd",
-		"direction":    "out",
+		"title":       "Prąd",
+		"direction":   "out",
 		"amountCents": 32050,
-		"category":     "utilities",
+		"category":    "utilities",
 	})
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("create electricity: %d %s", rec.Code, rec.Body)
@@ -124,7 +124,7 @@ func TestPaymentsEndToEnd(t *testing.T) {
 	var elec paymentResp
 	decode(t, rec, &elec)
 	if r := c.do("PATCH", "/api/v1/payments/"+elec.ID, map[string]any{
-		"status":  "paid",
+		"status": "paid",
 		"paidOn": "2026-11-06",
 	}); r.Code != http.StatusOK {
 		t.Fatalf("pay elec: %d %s", r.Code, r.Body)

@@ -93,7 +93,10 @@ describe('api client (multipart and files)', () => {
     }))))
     const d = await downloadFile('/documents/d1/file')
     expect(d.filename).toBe('zgłoszenie.pdf')
-    expect(d.blob).toBeInstanceOf(Blob)
+    // Structural checks: Blob constructors differ between jsdom, undici and Node
+    // depending on the Node version, so instanceof is not version-stable here.
+    expect(d.blob.size).toBe(3)
+    expect(await d.blob.text()).toBe('pdf')
   })
 
   it('falls back to the plain filename and to the path', async () => {
