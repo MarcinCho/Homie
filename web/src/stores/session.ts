@@ -22,10 +22,18 @@ export interface Me {
 interface Status {
   setupRequired: boolean
   mode: 'selfhost' | 'hosted'
+  registration: 'closed' | 'open'
 }
 
 export const useSession = defineStore('session', {
-  state: () => ({ me: null as Me | null, loaded: false, setupRequired: false, bootError: '' }),
+  state: () => ({
+    me: null as Me | null,
+    loaded: false,
+    setupRequired: false,
+    // Self-service household registration; only "open" shows the sign-up link on the login page.
+    registration: 'closed' as 'closed' | 'open',
+    bootError: '',
+  }),
   getters: {
     isAdmin: (s) => s.me?.role === 'admin',
   },
@@ -49,6 +57,7 @@ export const useSession = defineStore('session', {
       this.bootError = ''
       const status = await api<Status>('GET', '/auth/status')
       this.setupRequired = status.setupRequired
+      this.registration = status.registration === 'open' ? 'open' : 'closed'
       try {
         await this.fetchMe()
       } catch (e) {
@@ -91,6 +100,30 @@ export const useSession = defineStore('session', {
     async acceptInvite(token: string, input: { login: string; password: string; displayName: string }) {
       await api('POST', `/auth/invitations/${encodeURIComponent(token)}/accept`, input)
       await this.afterSignIn()
+    },
+    // Self-service registration: 202 queues the verification e-mail; the session is set later,
+    // when the person clicks the link from the message (verify below).
+    async register(input: { login: string; password: string; householdName: string; displayName: string }) {
+      await api('POST', '/auth/register', input)
+    },
+    async verify(token: string) {
+      await api('POST', '/auth/verify', { token })
+      // The verify response also sets the session cookies, so load the profile like after a login.
+      await this.afterSignIn()
+    },
+    async forgot(login: string) {
+      await api('POST', '/auth/forgot', { login })
+    },
+    async reset(token: string, newPassword: string) {
+      await api('POST', '/auth/reset', { token, newPassword })
+    },
+    async changePassword(currentPassword: string, newPassword: string) {
+      await api('POST', '/auth/password', { currentPassword, newPassword })
+    },
+    // The server kills every session of the account, so local state is dropped too.
+    async deleteAccount(password: string) {
+      await api('DELETE', '/auth/account', { password })
+      this.clearSession()
     },
     async logout() {
       try {

@@ -31,6 +31,12 @@ const TasksView = () => import('./views/TasksView.vue')
 const PaymentsView = () => import('./views/PaymentsView.vue')
 const CalendarView = () => import('./views/CalendarView.vue')
 const AssetsView = () => import('./views/AssetsView.vue')
+const RegisterView = () => import('./views/RegisterView.vue')
+const VerifyView = () => import('./views/VerifyView.vue')
+const ForgotView = () => import('./views/ForgotView.vue')
+const ResetView = () => import('./views/ResetView.vue')
+const TermsView = () => import('./views/TermsView.vue')
+const PrivacyView = () => import('./views/PrivacyView.vue')
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -38,6 +44,12 @@ export const router = createRouter({
     { path: '/setup', name: 'setup', component: SetupView, meta: { public: true } },
     { path: '/login', name: 'login', component: LoginView, meta: { public: true } },
     { path: '/invite/:token', name: 'invite', component: InviteAcceptView, meta: { public: true } },
+    { path: '/register', name: 'register', component: RegisterView, meta: { public: true } },
+    { path: '/register/:token', name: 'register-verify', component: VerifyView, meta: { public: true } },
+    { path: '/forgot', name: 'forgot', component: ForgotView, meta: { public: true } },
+    { path: '/reset/:token', name: 'reset', component: ResetView, meta: { public: true } },
+    { path: '/regulamin', name: 'terms', component: TermsView, meta: { public: true } },
+    { path: '/prywatnosc', name: 'privacy', component: PrivacyView, meta: { public: true } },
     {
       path: '/',
       component: AppShell,

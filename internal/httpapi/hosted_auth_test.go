@@ -110,6 +110,18 @@ func TestHostedAuthHTTPFlow(t *testing.T) {
 	mailer := &fakeMailer{}
 	h, st := newHostedEnv(t, true, mailer)
 
+	// Status advertises open registration, so the login page can show the sign-up link.
+	statusReq := httptest.NewRequest(http.MethodGet, "/api/v1/auth/status", nil)
+	statusRec := httptest.NewRecorder()
+	h.ServeHTTP(statusRec, statusReq)
+	var status struct {
+		Registration string
+	}
+	decode(t, statusRec, &status)
+	if status.Registration != "open" {
+		t.Fatalf("status registration: %q", status.Registration)
+	}
+
 	rec = postJSON(h, "/api/v1/auth/register", map[string]string{
 		"login":         "alice@example.com",
 		"password":      "strong-password-1",

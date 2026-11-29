@@ -92,6 +92,10 @@ export const useDocuments = defineStore('documents', {
       this.items = await api<Document[]>('GET', `/documents${query(filters)}`)
       this.loaded = true
     },
+    // Sejf disk usage against the household quota; quotaBytes is null when no quota is set.
+    async usage(): Promise<{ filesBytes: number; quotaBytes: number | null }> {
+      return api('GET', '/household/usage')
+    },
     async get(id: string): Promise<Document> {
       return api<Document>('GET', `/documents/${encodeURIComponent(id)}`)
     },

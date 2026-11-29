@@ -3,7 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import type { Document } from '../api/types'
 import EmptyState from '../components/EmptyState.vue'
 import NoteRow from '../components/notebook/NoteRow.vue'
-import { DOCUMENT_CATEGORIES, validityChip } from '../documents'
+import { DOCUMENT_CATEGORIES, formatSize, validityChip } from '../documents'
 import { documentErrorText, t } from '../messages'
 import { shortDate } from '../polish'
 import { useDocuments } from '../stores/documents'
@@ -15,6 +15,14 @@ const query = ref<string | null>('')
 const category = ref<string | null>('')
 const expiring = ref(false)
 let loadSeq = 0
+
+// Sejf disk usage against the household quota; hidden entirely when no quota is set.
+const usage = ref<{ filesBytes: number; quotaBytes: number | null } | null>(null)
+const usagePct = computed(() => {
+  if (!usage.value?.quotaBytes) return 0
+  return Math.min(100, Math.round((usage.value.filesBytes / usage.value.quotaBytes) * 100))
+})
+const usageColor = computed(() => (usagePct.value >= 100 ? 'error' : usagePct.value > 80 ? 'warning' : 'primary'))
 
 async function load() {
   const seq = ++loadSeq
@@ -33,6 +41,12 @@ async function load() {
 // Server-side search (title, metadata and tags), so every filter change re-reads the list.
 watch([query, category, expiring], () => void load())
 onMounted(load)
+onMounted(() => {
+  documents
+    .usage()
+    .then((u) => (usage.value = u))
+    .catch(() => (usage.value = null)) // no usage data, no bar — the list matters more
+})
 
 const shown = computed(() => documents.items)
 // EmptyState invites to add when the vault is truly empty; with an active filter show "no matches".
@@ -45,6 +59,13 @@ const filtered = computed(() => Boolean(query.value) || Boolean(category.value) 
     <v-btn color="primary" :to="{ name: 'document-new' }" prepend-icon="mdi-plus">{{ t.newDocument }}</v-btn>
   </div>
   <v-alert v-if="error" type="error" variant="tonal" class="mb-4">{{ error }}</v-alert>
+  <v-card v-if="usage?.quotaBytes != null" variant="outlined" class="usage-bar pa-3 mb-4" style="max-width: 560px">
+    <div class="d-flex justify-space-between text-caption text-medium-emphasis mb-1">
+      <span>{{ t.vaultUsage }}</span>
+      <span>{{ formatSize(usage.filesBytes) }} / {{ formatSize(usage.quotaBytes) }}</span>
+    </div>
+    <v-progress-linear :model-value="usagePct" :color="usageColor" height="8" rounded />
+  </v-card>
   <v-progress-linear v-if="!documents.loaded && !error" indeterminate class="mb-4" :aria-label="t.loading" />
   <EmptyState v-if="documents.loaded && !documents.items.length && !error && !filtered" :title="t.noDocuments" :hint="t.noDocumentsHint" />
   <template v-else>

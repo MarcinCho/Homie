@@ -42,8 +42,8 @@ const doc = {
   updatedAt: '2026-11-01T12:00:00Z',
 }
 
-function routesFor(items: unknown) {
-  return fakeApi({ 'GET /documents': () => items })
+function routesFor(items: unknown, usage: { filesBytes: number; quotaBytes: number | null } = { filesBytes: 0, quotaBytes: null }) {
+  return fakeApi({ 'GET /documents': () => items, 'GET /household/usage': () => usage })
 }
 
 afterEach(() => {
@@ -168,5 +168,27 @@ describe('DocumentsView', () => {
     for (let i = 0; i < 4; i++) await flush()
     expect(document.body.textContent).toContain(t.documentErrors.too_large)
     expect(document.body.textContent).not.toContain(t.noDocuments)
+  })
+
+  it('hides the usage bar when the household has no quota', async () => {
+    await mountDocuments(routesFor([doc], { filesBytes: 123, quotaBytes: null }))
+    expect(document.querySelector('.usage-bar')).toBeNull()
+    expect(document.body.textContent).not.toContain(t.vaultUsage)
+  })
+
+  it('shows the usage bar with sizes at 60% and no warning colour', async () => {
+    await mountDocuments(routesFor([doc], { filesBytes: 600, quotaBytes: 1000 }))
+    const bar = document.querySelector('.usage-bar')!
+    expect(bar.textContent).toContain(t.vaultUsage)
+    expect(bar.textContent).toContain('600 B')
+    expect(bar.textContent).toContain('1000 B')
+    expect(bar.querySelector('.v-progress-linear.bg-error, .v-progress-linear.text-error')).toBeNull()
+  })
+
+  it('turns the usage bar error-red at 100%', async () => {
+    await mountDocuments(routesFor([doc], { filesBytes: 1000, quotaBytes: 1000 }))
+    const bar = document.querySelector('.usage-bar')!
+    expect(bar.querySelector('.v-progress-linear')).toBeTruthy()
+    expect(bar.querySelector('.bg-error, .text-error')).toBeTruthy()
   })
 })

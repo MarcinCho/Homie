@@ -2473,6 +2473,7 @@ components:
       properties:
         setupRequired: { type: boolean }
         mode: { type: string, enum: [selfhost, hosted] }
+        registration: { type: string, enum: [closed, open], description: Whether the login page should offer self-service household registration (HOMIE_REGISTRATION) }
     SetupRequest:
       type: object
       required: [householdName, login, password, displayName]

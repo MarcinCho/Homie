@@ -68,6 +68,13 @@ export function assetErrorText(e: unknown): string {
   return errorText(e)
 }
 
+// On the account page a 403 invalid_credentials means "the password you typed is wrong",
+// not "wrong login or password", so it gets its own wording.
+export function accountErrorText(e: unknown): string {
+  if (e instanceof ApiError && e.code === 'invalid_credentials') return t.wrongPassword
+  return errorText(e)
+}
+
 // "3 przepisy · 1 w spiżarni · 2 w dzienniku": only the places where the product is used.
 export function usageLine(u: { recipes: number; pantry: number; foodLog: number; shopping: number }): string {
   const parts = [

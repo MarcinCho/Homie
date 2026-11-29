@@ -215,9 +215,10 @@ func TestStatusAndSetup(t *testing.T) {
 	var st struct {
 		SetupRequired bool
 		Mode          string
+		Registration  string
 	}
 	decode(t, c.do("GET", "/api/v1/auth/status", nil), &st)
-	if !st.SetupRequired || st.Mode != "selfhost" {
+	if !st.SetupRequired || st.Mode != "selfhost" || st.Registration != "closed" {
 		t.Fatalf("status: %+v", st)
 	}
 	setup(t, c)

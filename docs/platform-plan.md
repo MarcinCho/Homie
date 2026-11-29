@@ -26,7 +26,18 @@ Homie (dawniej Mealplan) to platforma do zarządzania domem jak projektem: domow
 | 4 — Płatności | ✅ backend `436a079` + frontend (w `c015602`); JSON ujednolicony do camelCase `d3fb7bf` |
 | 5 — Pulpit + kalendarz + przypomnienia | ✅ pulpit `81a3008`; kanał iCal `f8b9bfc`; przypomnienia backend `ec4ad81`; frontend kalendarza/iCal/przypomnień + service worker `4e8f157` |
 | Sprzęty (moduł dodany 29.11.2026, decyzja użytkownika) | ✅ backend `33e2a1a`/merge `65b49a0` + frontend `844fb2e`; smoke test na żywo: telewizor kupiony 2026-12-20 + gwarancja 36 mies. → `warrantyUntil 2029-12-20` status `active`; gwarancja w oknie trafia do kanału iCal i filtra pulpitu |
-| 6 — Tryb hosted | ⏸️ wstrzymany do decyzji o infrastrukturze (na razie selfhost) |
+| Wdrożenie produkcyjne (serwer silly, 29.11.2026) | ✅ **homie.hidden-dev.win** przez Caddy (stary `mealplan.hidden-dev.win` → 301); kontener `homie:latest`, dane w `mealplan-data`, klucz master w `~/homie/homie.env` (0600, poza wolumenem). **Backupy**: codziennie 03:17 przez cron (kontener jednorazowy, wolumen montowany `:ro`) + rotacja 30 dni + chmod do ściągania; **procedura odtwarzania zweryfikowana na żywo** (backup produkcyjny → restore z kontrolą integralności). Rollback po testach użytkownika: kontener `mealplan-old` i stary obraz usunięte; ostatecznym rollbackiem danych pozostaje `~/homie/mealplan-data-pre-homie.tgz` i dzienne archiwa. |
+| 6 — Tryb hosted | 🎯 decyzja użytkownika (29.11.2026): **hosted publiczny dla każdego**, ekspozycja najpierw przez Tailscale Funnel na silly, docelowo migracja na VPS (poza mieszkanie). Projekt warstwowy 6.0–6.2 poniżej. |
+
+## Tryb hosted — projekt warstwowy (29.11.2026, decyzja: publiczny)
+
+Fundamenty gotowe od budowy: izolacja `household_id` z testami między-gospodarstwami w każdym module, migracje przenośne SQLite/Postgres (PG w CI), vault KEK/DEK ze szwem pod zero-knowledge, `HOMIE_TRUSTED_PROXIES` spięte, audyt i limity. Realne gapy i kolejność:
+
+- **6.0 Fundamenty (bez publicznej ekspozycji)** — rejestracja gospodarstw (`POST /auth/register`: nowe gospodarstwo + admin; open albo za linkiem instancji — zależnie od SMTP), samodzielna zmiana hasła, **reset przez e-mail (SMTP w env; fallback CLI operatora)**, quota per gospodarstwo (dysk na pliki Sejfu), `homie ops`/`homie users` CLI operatora, audyt parsowania XFF, nonce w CSP, samodzielne usuwanie konta (podstawa GDPR).
+- **6.1 Funnel na silly** — publiczny URL przez Tailscale Funnel (TLS od TS), monitoring, ToS/polityka prywatności w repo, decyzja open-vs-zaproszenia po pierwszych użytkownikach.
+- **6.2 VPS** — `docker compose` hosted w repo (homie + postgres + caddy), migracja danych przez `homie backup`/`restore` (archiwum już end-to-end szyfrowane — przenośne każdym kanałem; klucz master osobno przez menedżer haseł), flip DNS w Cloudflare, funnel off, sprzątnięcie rollbacków na silly.
+
+**Decyzje otwarte na 6.0:** szyfrowanie operator-readable (serwerowy KEK, uczciwie opisane w polityce — jak większość SaaS) vs zero-knowledge opt-in (szew gotowy, ale support/utrata hasła = utrata danych) — rekomendacja: operator-readable na start, zero-knowledge jako opcja osobno; SMTP: zewnętrzna skrzynka vs serwis transakcyjny; switch SQLite→PG: przy 6.2 czy później.
 
 Smoke test całej platformy na żywo (2026-11-29): świeża baza z migracjami 0001–0016, awaryjna generacja `homie.key` z ostrzeżeniem w logu, setup admina, zadanie cykliczne (next instance po `done`), płatność cykliczna (`paid` → następna instancja), upload i pobranie dokumentu (re-enkodowanie PNG, attachment, no-store), rotacja tokenu i kanał iCal (escapowanie RFC 5545, zły token → 404), SPA z osadzonego frontendu + pełne nagłówki CSP, `homie backup` przy działającym serwerze i `homie restore` z weryfikacją integralności.
 

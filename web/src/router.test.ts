@@ -16,6 +16,12 @@ describe('router', () => {
     ['/payments', 'payments'],
     ['/assets', 'assets'],
     ['/calendar', 'calendar'],
+    ['/register', 'register'],
+    ['/register/tok', 'register-verify'],
+    ['/forgot', 'forgot'],
+    ['/reset/tok', 'reset'],
+    ['/regulamin', 'terms'],
+    ['/prywatnosc', 'privacy'],
   ])('resolves %s to %s', (path, name) => {
     expect(router.resolve(path).name).toBe(name)
   })

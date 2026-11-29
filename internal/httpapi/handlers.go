@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"mealplan/internal/auth"
+	"mealplan/internal/config"
 	"mealplan/internal/domain"
 )
 
@@ -97,7 +98,13 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"setupRequired": need, "mode": string(s.cfg.Mode)})
+	// Anything but an explicit "open" reports closed — the zero-value config (bare test setups)
+	// must not advertise a sign-up link, matching the config.Load default.
+	reg := s.cfg.Registration
+	if reg != config.RegistrationOpen {
+		reg = config.RegistrationClosed
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"setupRequired": need, "mode": string(s.cfg.Mode), "registration": string(reg)})
 }
 
 func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Tryb hosted — frontend (6.0-c)
+
+- Rejestracja i hasła w interfejsie: strona `/register` (walidacja 12+, „Sprawdź e-mail"), `/register/{token}` weryfikuje konto i loguje automatycznie, `/forgot` i `/reset/{token}` obsługują reset hasła — zawsze neutralny komunikat, bez zdradzania, czy konto istnieje. Link „Załóż nowy dom" na stronie logowania pokazuje się tylko, gdy serwer raportuje otwartą rejestrację (`GET /auth/status` zwraca teraz pole `registration`).
+- Konto: samodzielna zmiana hasła oraz **usuwanie konta** z potwierdzeniem dwuetapowym i hasłem; blokada ostatniego administratora ma własny komunikat.
+- Dokumenty: pasek użycia Sejfu (X / Y przez `formatSize`); ukryty przy braku limitu, ostrzeżenie od 80%, czerwony przy 100%.
+- Strony `/regulamin` i `/prywatnosc` — uczciwa polityka prywatności (m.in. wprost: pliki Dokumentów szyfrowane AES-256-GCM, ale **klucz przechowuje operator** — model „operator może odczytać", nie zero-knowledge), regulamin z punktem o nadużyciach (operator może wyłączyć gospodarstwo). Linki w stopce strony logowania.
+
 ### Tryb hosted — quota i konto (6.0-b)
 
 - **Quota plików Sejfu per gospodarstwo (`HOMIE_FILES_QUOTA_BYTES`)**: nowa zmienna środowiskowa (domyślnie `0` = bez limitu), zapytanie `HouseholdFilesBytes` w `internal/store`, kontrola w `documents.Service.Upload` przed zapisem pliku na dysk (`413 quota_exceeded` z polami `usedBytes` i `quotaBytes`, zdarzenie audytu `quota_exceeded`) oraz nowa trasa `GET /api/v1/household/usage` (`{"filesBytes": N, "quotaBytes": N | null}`).
