@@ -1524,6 +1524,51 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Csrf" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /api/v1/household/calendar-token:
+    get:
+      summary: Check whether an iCal feed token is active (admin)
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CalendarTokenStatus" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      summary: Generate or rotate the household iCal feed token (admin)
+      security: [{ session: [], csrf: [] }]
+      responses:
+        "200":
+          description: Token generated; the raw token is returned only once
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CalendarTokenCreated" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    delete:
+      summary: Revoke the household iCal feed token (admin)
+      security: [{ session: [], csrf: [] }]
+      responses:
+        "204": { description: Revoked }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/calendar/{token}.ics:
+    get:
+      summary: Public iCal feed for the household matching the token
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: RFC 5545 iCalendar feed (meals, open tasks, pending payments, non-sensitive document expiries)
+          content:
+            text/calendar:
+              schema: { type: string }
+        "404": { $ref: "#/components/responses/NotFound" }
 components:
   securitySchemes:
     session: { type: apiKey, in: cookie, name: homie_session }
@@ -2374,3 +2419,14 @@ components:
           type: integer
           minimum: 0
           description: Recipe meals of the previous week not marked done; part of the stock may still be needed for them.
+    CalendarTokenStatus:
+      type: object
+      required: [active]
+      properties:
+        active: { type: boolean }
+    CalendarTokenCreated:
+      type: object
+      required: [token, feedPath]
+      properties:
+        token: { type: string }
+        feedPath: { type: string }

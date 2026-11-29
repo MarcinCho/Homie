@@ -82,6 +82,22 @@ Co go zatrzymuje już teraz:
 
 Co go NIE zatrzymuje: operator widzi pamięć procesu (sekrety używane na żądanie, np. klucz OpenRouter wysyłany do API) i KEK, jeśli sam dostarcza środowisko uruchomieniowe. Pełne zero-knowledge to odrębny tryb, nie konfiguracja.
 
+### 6. Posiadacz tokenu kanału iCal
+
+Scenariusz:
+
+1. Adres URL kanału (`/api/v1/calendar/<token>.ics`) wycieka z historii przeglądarki, logów zewnętrznego kalendarza albo udostępnionego linku.
+2. Osoba postronna próbuje odczytać dane gospodarstwa albo odgadnąć token innego gospodarstwa.
+
+Co go zatrzymuje:
+
+- **256-bitowa entropia i SHA-256 w bazie**: token ma 32 bajty losowe (`base64url`), w bazie leży wyłącznie hash SHA-256 — odgadnięcie jest nieopłacalne, a dump bazy nie ujawnia działających linków.
+- **Brak danych wrażliwych**: kanał zawiera wyłącznie plan posiłków, otwarte zadania, oczekujące płatności i **niewrażliwe** terminy ważności dokumentów (`sensitive = 0`) w oknie od −14 do +120 dni. Dokumenty wrażliwe i treść plików nigdy nie trafiają do kanału.
+- **Odpowiedź `404` zamiast `401`**: błędny, cofnięty lub zrotowany token zwraca `404` (nie zdradza, czy trasa lub gospodarstwo istnieje).
+- **Natychmiastowe cofnięcie i rotacja**: administrator może w każdej chwili zrotować (`POST /api/v1/household/calendar-token`, nadpisuje stary hash) lub cofnąć token (`DELETE /api/v1/household/calendar-token`), co natychmiast odcina dostęp; operacje trafiają do audytu (`calendar_token_rotated`, `calendar_token_revoked`).
+
+Co go NIE zatrzymuje: każdy posiadacz aktywnego linku widzi nie-wrażliwe pozycje kalendarza gospodarstwa (bez logowania — tego wymagają zewnętrzne klienty iCal). Link należy traktować jak hasło.
+
 ## Inwentarz mechanizmów (stan na Etap 1)
 
 | Mechanizm | Gdzie | Nota |
