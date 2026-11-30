@@ -29,6 +29,11 @@ const rows = computed(() =>
 )
 const warnings = computed(() => dayWarnings(props.day))
 const remaining = computed(() => formatRemaining(props.day))
+const portionChip = computed(() =>
+  props.day.portionFactor !== null && props.day.portionFactor !== undefined && props.day.portionFactor !== 1
+    ? t.portionFactorChip(formatNumber(props.day.portionFactor, 'kcal'))
+    : null,
+)
 const itemValue = (v: Macros) => (v.kcal === null ? '—' : `${formatNumber(v.kcal, 'kcal')} kcal`)
 </script>
 
@@ -57,6 +62,9 @@ const itemValue = (v: Macros) => (v.kcal === null ? '—' : `${formatNumber(v.kc
     </div>
 
     <div class="text-body-2 mt-3">{{ remaining }}</div>
+    <div v-if="portionChip" class="mt-2">
+      <v-chip size="small" variant="tonal" prepend-icon="mdi-silverware-fork-knife" class="mp-num">{{ portionChip }}</v-chip>
+    </div>
     <div v-if="warnings.length" class="d-flex flex-wrap ga-2 mt-2">
       <v-chip v-for="w in warnings" :key="w" size="small" color="warning" variant="tonal" prepend-icon="mdi-alert-outline">{{ w }}</v-chip>
     </div>

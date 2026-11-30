@@ -3,17 +3,19 @@ package nutrition
 import "mealplan/internal/domain"
 
 // DaySummary is one day of an account's intake against its goal.
+// PortionFactor repeats the account's own setting (nil = off) so the client can show it.
 type DaySummary struct {
-	Date         string
-	Total        domain.Macros
-	Goal         domain.Macros
-	Remaining    domain.Macros
-	Meals        []MealNutrition
-	Log          []LogNutrition
-	MissingMeals int
-	MissingLog   int // log items that supply no value at all
-	Incomplete   IncompleteFlags
-	Approximate  bool // approximate recipes, or any Incomplete flag
+	Date          string
+	Total         domain.Macros
+	Goal          domain.Macros
+	Remaining     domain.Macros
+	Meals         []MealNutrition
+	Log           []LogNutrition
+	MissingMeals  int
+	MissingLog    int // log items that supply no value at all
+	Incomplete    IncompleteFlags
+	Approximate   bool // approximate recipes, or any Incomplete flag
+	PortionFactor *float64
 }
 
 // IncompleteFlags is true per value when some meal or log item did not supply it,
@@ -45,9 +47,18 @@ type LogNutrition struct {
 // BuildDay sums one portion of every planned recipe plus the log entries.
 // Entries without a usable recipe and log entries that cannot be converted
 // are flagged as missing and add nothing.
+// A non-nil, non-1 portionFactor scales every planned meal (recipe and out
+// entries alike) — the account eats that many standard portions. The food log
+// is never scaled: its amounts are already the person's own.
 func BuildDay(date string, goal domain.Macros, entries []domain.PlanEntry, recipes map[string]domain.Recipe,
-	logs []domain.FoodLogEntry, products map[string]domain.Product, m *Matcher) DaySummary {
-	d := DaySummary{Date: date, Goal: goal, Meals: []MealNutrition{}, Log: []LogNutrition{}}
+	logs []domain.FoodLogEntry, products map[string]domain.Product, m *Matcher, portionFactor *float64) DaySummary {
+	d := DaySummary{Date: date, Goal: goal, Meals: []MealNutrition{}, Log: []LogNutrition{}, PortionFactor: portionFactor}
+	scale := func(v domain.Macros) domain.Macros {
+		if portionFactor == nil || *portionFactor == 1 {
+			return v
+		}
+		return scaleMacros(v, *portionFactor)
+	}
 	var total [4]float64
 	var supplied, incomplete [4]bool
 	add := func(v domain.Macros) {
@@ -67,7 +78,7 @@ func BuildDay(date string, goal domain.Macros, entries []domain.PlanEntry, recip
 		}
 		r, ok := recipes[e.RecipeID]
 		if e.Kind == domain.EntryOut {
-			meal.Values = e.OutValues
+			meal.Values = scale(e.OutValues)
 			src := func(v *float64) Source {
 				if v == nil {
 					return SourceMissing
@@ -79,7 +90,7 @@ func BuildDay(date string, goal domain.Macros, entries []domain.PlanEntry, recip
 		} else if e.RecipeID != "" && ok {
 			meal.Title = r.Title
 			n := ForRecipe(r, m)
-			meal.Values, meal.Sources, meal.Approximate = n.PerPortion, n.Sources, n.Approximate
+			meal.Values, meal.Sources, meal.Approximate = scale(n.PerPortion), n.Sources, n.Approximate
 			meal.Missing = !hasMacros(n.PerPortion)
 		} else {
 			meal.Missing = true

@@ -58,11 +58,11 @@ func TestSaveSettingsValidation(t *testing.T) {
 	ctx := context.Background()
 	bad := []domain.Macros{{Kcal: fp(-1)}, {Kcal: fp(20001)}, {Protein: fp(2001)}, {Carbs: fp(-0.1)}, {Fat: fp(2001)}}
 	for _, g := range bad {
-		if err := f.svc.SaveSettings(ctx, f.a, true, g); !isInvalid(err) {
+		if err := f.svc.SaveSettings(ctx, f.a, true, g, nil); !isInvalid(err) {
 			t.Fatalf("goal %+v: %v", g, err)
 		}
 	}
-	if err := f.svc.SaveSettings(ctx, f.a, true, domain.Macros{Kcal: fp(20000), Protein: fp(2000)}); err != nil {
+	if err := f.svc.SaveSettings(ctx, f.a, true, domain.Macros{Kcal: fp(20000), Protein: fp(2000)}, nil); err != nil {
 		t.Fatal(err)
 	}
 	s, _ := f.svc.Settings(ctx, f.a)
@@ -72,6 +72,44 @@ func TestSaveSettingsValidation(t *testing.T) {
 	other, _ := f.svc.Settings(ctx, f.a2)
 	if other.Enabled || other.Goal.Kcal != nil {
 		t.Fatalf("settings leaked: %+v", other)
+	}
+}
+
+func TestSaveSettingsPortionFactor(t *testing.T) {
+	f := newFx(t)
+	ctx := context.Background()
+	goal := domain.Macros{Kcal: fp(2000)}
+	for _, v := range []float64{0.2, 5.5, 0, -1, 100} {
+		pf := fp(v)
+		if err := f.svc.SaveSettings(ctx, f.a, true, goal, pf); !isInvalid(err) {
+			t.Fatalf("factor %v: %v", v, err)
+		}
+	}
+	for _, v := range []float64{0.25, 5.0, 2.0, 0.75} {
+		if err := f.svc.SaveSettings(ctx, f.a, true, goal, fp(v)); err != nil {
+			t.Fatalf("factor %v: %v", v, err)
+		}
+		s, _ := f.svc.Settings(ctx, f.a)
+		if s.PortionFactor == nil || *s.PortionFactor != v {
+			t.Fatalf("factor %v roundtrip: %+v", v, s)
+		}
+	}
+	// nil turns the option off (and stays off).
+	if err := f.svc.SaveSettings(ctx, f.a, true, goal, nil); err != nil {
+		t.Fatal(err)
+	}
+	s, _ := f.svc.Settings(ctx, f.a)
+	if s.PortionFactor != nil {
+		t.Fatalf("nil must clear the factor: %+v", s)
+	}
+	// A second account stays untouched by the other's factor.
+	if err := f.svc.SaveSettings(ctx, f.a2, true, goal, fp(3)); err != nil {
+		t.Fatal(err)
+	}
+	a, _ := f.svc.Settings(ctx, f.a)
+	a2, _ := f.svc.Settings(ctx, f.a2)
+	if a.PortionFactor != nil || a2.PortionFactor == nil || *a2.PortionFactor != 3 {
+		t.Fatalf("factor leaked between users: a=%+v a2=%+v", a, a2)
 	}
 }
 
@@ -107,6 +145,42 @@ func TestAddLogValidationAndIsolation(t *testing.T) {
 	}
 }
 
+func TestDaysPassPortionFactorToBuildDay(t *testing.T) {
+	f := newFx(t)
+	ctx := context.Background()
+	rec := domain.Recipe{ID: "r1", HouseholdID: "h1", Title: "Zupa", BaseServings: 1, Nutrition: domain.Macros{Kcal: fp(500)}}
+	if err := f.st.CreateRecipe(ctx, rec); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.st.InsertPlanEntry(ctx, domain.PlanEntry{ID: "e1", HouseholdID: "h1", Date: "2026-11-03", Slot: domain.SlotLunch, Kind: domain.EntryMeal, RecipeID: "r1", Servings: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.AddLog(ctx, f.a, "2026-11-03", "pa", 100, "g"); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.SaveSettings(ctx, f.a, true, domain.Macros{Kcal: fp(2000)}, fp(2)); err != nil {
+		t.Fatal(err)
+	}
+	days, err := f.svc.Days(ctx, f.a, "2026-11-03", "2026-11-03")
+	if err != nil || len(days) != 1 {
+		t.Fatalf("%v %v", err, days)
+	}
+	d := days[0]
+	if d.PortionFactor == nil || *d.PortionFactor != 2 {
+		t.Fatalf("PortionFactor must echo the setting: %+v", d)
+	}
+	if len(d.Meals) != 1 || d.Meals[0].Values.Kcal == nil || *d.Meals[0].Values.Kcal != 1000 {
+		t.Fatalf("meal must be scaled by 2: %+v", d.Meals)
+	}
+	// The food log is never scaled: 100 g of a 60 kcal/100 g product stays 60 kcal.
+	if len(d.Log) != 1 || d.Log[0].Values.Kcal == nil || *d.Log[0].Values.Kcal != 60 {
+		t.Fatalf("log must not be scaled: %+v", d.Log)
+	}
+	if d.Total.Kcal == nil || *d.Total.Kcal != 1060 || d.Remaining.Kcal == nil || *d.Remaining.Kcal != 940 {
+		t.Fatalf("totals: %+v", d)
+	}
+}
+
 func TestDaysRangeAndContent(t *testing.T) {
 	f := newFx(t)
 	ctx := context.Background()
@@ -118,10 +192,10 @@ func TestDaysRangeAndContent(t *testing.T) {
 	if days, err := f.svc.Days(ctx, f.a, "2026-11-01", "2026-11-02"); err != nil || len(days) != 0 {
 		t.Fatalf("disabled must give no days: %d %v", len(days), err)
 	}
-	if err := f.svc.SaveSettings(ctx, f.a, true, domain.Macros{}); err != nil {
+	if err := f.svc.SaveSettings(ctx, f.a, true, domain.Macros{}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.svc.SaveSettings(ctx, f.a2, true, domain.Macros{}); err != nil {
+	if err := f.svc.SaveSettings(ctx, f.a2, true, domain.Macros{}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if days, err := f.svc.Days(ctx, f.a, "2026-11-01", "2026-12-01"); err != nil || len(days) != 31 {

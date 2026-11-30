@@ -94,6 +94,7 @@ export interface Product {
 export interface NutritionSettings {
   enabled: boolean
   goal: Macros
+  portionFactor: number | null
 }
 
 export type Source = 'recipe' | 'computed' | 'missing'
@@ -130,6 +131,8 @@ export interface DaySummary {
   missingLog: number
   incomplete: Record<keyof Macros, boolean>
   approximate: boolean
+  /** Echo of the account's own portion scaling; null/undefined = off. */
+  portionFactor?: number | null
 }
 
 export interface RecipeNutrition {

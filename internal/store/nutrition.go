@@ -11,10 +11,10 @@ import (
 func (s *Store) NutritionSettings(ctx context.Context, householdID, userID string) (domain.NutritionSettings, error) {
 	out := domain.NutritionSettings{UserID: userID, HouseholdID: householdID}
 	var en int
-	var k, p, c, f sql.NullFloat64
+	var k, p, c, f, factor sql.NullFloat64
 	err := s.db.QueryRowContext(ctx, s.db.Rebind(
-		`SELECT enabled, goal_kcal, goal_protein, goal_carbs, goal_fat FROM nutrition_settings WHERE household_id = ? AND user_id = ?`),
-		householdID, userID).Scan(&en, &k, &p, &c, &f)
+		`SELECT enabled, goal_kcal, goal_protein, goal_carbs, goal_fat, portion_factor FROM nutrition_settings WHERE household_id = ? AND user_id = ?`),
+		householdID, userID).Scan(&en, &k, &p, &c, &f, &factor)
 	if err == sql.ErrNoRows {
 		return out, nil
 	}
@@ -23,6 +23,7 @@ func (s *Store) NutritionSettings(ctx context.Context, householdID, userID strin
 	}
 	out.Enabled = en != 0
 	out.Goal = domain.Macros{Kcal: pf(k), Protein: pf(p), Carbs: pf(c), Fat: pf(f)}
+	out.PortionFactor = pf(factor)
 	return out, nil
 }
 
@@ -31,8 +32,8 @@ func (s *Store) SaveNutritionSettings(ctx context.Context, n domain.NutritionSet
 		if err := s.exec(ctx, tx, `DELETE FROM nutrition_settings WHERE user_id = ? AND household_id = ?`, n.UserID, n.HouseholdID); err != nil {
 			return err
 		}
-		return s.exec(ctx, tx, `INSERT INTO nutrition_settings (user_id, household_id, enabled, goal_kcal, goal_protein, goal_carbs, goal_fat) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-			n.UserID, n.HouseholdID, b2i(n.Enabled), nf(n.Goal.Kcal), nf(n.Goal.Protein), nf(n.Goal.Carbs), nf(n.Goal.Fat))
+		return s.exec(ctx, tx, `INSERT INTO nutrition_settings (user_id, household_id, enabled, goal_kcal, goal_protein, goal_carbs, goal_fat, portion_factor) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+			n.UserID, n.HouseholdID, b2i(n.Enabled), nf(n.Goal.Kcal), nf(n.Goal.Protein), nf(n.Goal.Carbs), nf(n.Goal.Fat), nf(n.PortionFactor))
 	})
 }
 

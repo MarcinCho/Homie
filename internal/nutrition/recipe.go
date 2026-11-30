@@ -102,6 +102,18 @@ func hasMacros(m domain.Macros) bool {
 	return m.Kcal != nil || m.Protein != nil || m.Carbs != nil || m.Fat != nil
 }
 
+// scaleMacros multiplies every value by factor, keeping unknown values unknown.
+func scaleMacros(m domain.Macros, factor float64) domain.Macros {
+	scale := func(v *float64) *float64 {
+		if v == nil {
+			return nil
+		}
+		x := *v * factor
+		return &x
+	}
+	return domain.Macros{Kcal: scale(m.Kcal), Protein: scale(m.Protein), Carbs: scale(m.Carbs), Fat: scale(m.Fat)}
+}
+
 var negligibleMarkers = []string{"do smaku", "do dekoracji", "do posypania", "opcjonalnie"}
 
 // negligibleWithoutQuantity reports whether an ingredient without a quantity

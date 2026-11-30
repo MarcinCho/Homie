@@ -13,6 +13,8 @@ const session = useSession()
 const router = useRouter()
 const enabled = ref(false)
 const goal = ref<Macros>({ kcal: null, protein: null, carbs: null, fat: null })
+const portionOn = ref(false)
+const portionFactor = ref<number | ''>('')
 const error = ref('')
 const saved = ref(false)
 const busy = ref(false)
@@ -40,6 +42,8 @@ function fill() {
   if (!nutrition.settings) return
   enabled.value = nutrition.settings.enabled
   goal.value = { ...nutrition.settings.goal }
+  portionOn.value = nutrition.settings.portionFactor !== null && nutrition.settings.portionFactor !== undefined
+  portionFactor.value = portionOn.value ? (nutrition.settings.portionFactor as number) : ''
 }
 
 async function save() {
@@ -47,7 +51,10 @@ async function save() {
   saved.value = false
   busy.value = true
   try {
-    await nutrition.saveSettings({ enabled: enabled.value, goal: goal.value })
+    const factor = portionOn.value && typeof portionFactor.value === 'number' && Number.isFinite(portionFactor.value)
+      ? portionFactor.value
+      : null
+    await nutrition.saveSettings({ enabled: enabled.value, goal: goal.value, portionFactor: factor })
     fill()
     saved.value = true
   } catch (e) {
@@ -108,6 +115,29 @@ async function deleteAccount() {
   <v-card variant="outlined" class="pa-4" style="max-width: 560px">
     <v-switch v-model="enabled" :label="t.trackNutrition" :hint="t.trackNutritionHint" persistent-hint color="primary" />
     <template v-if="enabled">
+      <v-switch
+        v-model="portionOn"
+        data-test="portion-switch"
+        :label="t.portionScaling"
+        :hint="t.portionScalingHint"
+        persistent-hint
+        color="primary"
+        class="mt-4"
+      />
+      <v-text-field
+        v-if="portionOn"
+        v-model.number="portionFactor"
+        data-test="portion-factor"
+        :label="t.portionFactorLabel"
+        type="number"
+        min="0.25"
+        max="5"
+        step="0.25"
+        inputmode="decimal"
+        :hint="t.portionFactorHint"
+        persistent-hint
+        class="mt-2"
+      />
       <h2 class="text-subtitle-1 mt-6">{{ t.dailyGoal }}</h2>
       <p class="text-body-2 text-medium-emphasis mb-3">{{ t.dailyGoalHint }}</p>
       <v-row dense>

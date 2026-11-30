@@ -220,10 +220,13 @@ type PantryMovement struct {
 }
 
 // NutritionSettings are per-user, per-household nutrition preferences.
+// PortionFactor nil = portion scaling is off (standard portions); a value (0.25..5)
+// scales every planned meal for this account.
 type NutritionSettings struct {
 	UserID, HouseholdID string
 	Enabled             bool
 	Goal                Macros
+	PortionFactor       *float64
 }
 
 // FoodLogEntry is one logged product amount; Unit is "g" or "szt".

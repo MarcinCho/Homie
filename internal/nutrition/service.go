@@ -17,6 +17,8 @@ const (
 	maxKcal    = 20000
 	maxMacro   = 2000
 	maxQty     = 10000
+	minPortion = 0.25
+	maxPortion = 5.0
 )
 
 type Repo interface {
@@ -63,7 +65,7 @@ func (s *Service) Settings(ctx context.Context, p auth.Principal) (domain.Nutrit
 	return s.repo.NutritionSettings(ctx, p.HouseholdID, p.UserID)
 }
 
-func (s *Service) SaveSettings(ctx context.Context, p auth.Principal, enabled bool, goal domain.Macros) error {
+func (s *Service) SaveSettings(ctx context.Context, p auth.Principal, enabled bool, goal domain.Macros, portionFactor *float64) error {
 	for _, c := range []struct {
 		name string
 		v    *float64
@@ -73,7 +75,14 @@ func (s *Service) SaveSettings(ctx context.Context, p auth.Principal, enabled bo
 			return invalid("goal %s must be between 0 and %g", c.name, c.max)
 		}
 	}
-	return s.repo.SaveNutritionSettings(ctx, domain.NutritionSettings{UserID: p.UserID, HouseholdID: p.HouseholdID, Enabled: enabled, Goal: goal})
+	// nil = off (standard portions); otherwise the factor must lie in [0.25, 5].
+	if portionFactor != nil {
+		v := *portionFactor
+		if math.IsNaN(v) || v < minPortion || v > maxPortion {
+			return invalid("portionFactor must be between %g and %g, or null to turn scaling off", minPortion, maxPortion)
+		}
+	}
+	return s.repo.SaveNutritionSettings(ctx, domain.NutritionSettings{UserID: p.UserID, HouseholdID: p.HouseholdID, Enabled: enabled, Goal: goal, PortionFactor: portionFactor})
 }
 
 func (s *Service) AddLog(ctx context.Context, p auth.Principal, date, productID string, quantity float64, unit string) (domain.FoodLogEntry, error) {
@@ -165,7 +174,7 @@ func (s *Service) Days(ctx context.Context, p auth.Principal, from, to string) (
 	var out []DaySummary
 	for d := start; !d.After(end); d = d.AddDate(0, 0, 1) {
 		date := d.Format(dateLayout)
-		out = append(out, BuildDay(date, set.Goal, planBy[date], recipes, logBy[date], byID, m))
+		out = append(out, BuildDay(date, set.Goal, planBy[date], recipes, logBy[date], byID, m, set.PortionFactor))
 	}
 	return out, nil
 }

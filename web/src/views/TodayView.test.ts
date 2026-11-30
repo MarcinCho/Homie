@@ -279,6 +279,17 @@ describe('TodayView', () => {
     expect(calls.some((c) => c.method === 'DELETE' && c.path === '/me/food-log/l1')).toBe(true)
   })
 
+  it('shows the portion factor chip only when scaling is on', async () => {
+    const withFactor = await show(routes({ nutrition: { enabled: true, days: [daySummary(today, { portionFactor: 2 })] } }))
+    expect(withFactor.w.text()).toContain(t.portionFactorChip('2'))
+    // Without a factor the chip is absent.
+    const without = await show(routes({ nutrition: { enabled: true, days: [daySummary(today)] } }))
+    expect(without.w.text()).not.toContain(t.portionFactorChip('2'))
+    // A factor of exactly 1 changes nothing and shows no chip either.
+    const one = await show(routes({ nutrition: { enabled: true, days: [daySummary(today, { portionFactor: 1 })] } }))
+    expect(one.w.text()).not.toContain(t.portionFactorChip('1'))
+  })
+
   it('shows the empty state without recipes', async () => {
     const { w } = await show(routes({ recipes: [], entries: [] }))
     expect(w.text()).toContain(t.noRecipes)

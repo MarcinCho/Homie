@@ -22,10 +22,11 @@ type dayOut struct {
 		Values                    macrosOut
 		Missing                   bool
 	}
-	MissingMeals int
-	MissingLog   int
-	Incomplete   struct{ Kcal, Protein, Carbs, Fat bool }
-	Approximate  bool
+	MissingMeals  int
+	MissingLog    int
+	Incomplete    struct{ Kcal, Protein, Carbs, Fat bool }
+	Approximate   bool
+	PortionFactor *float64
 }
 
 type daysOut struct {
@@ -50,11 +51,12 @@ func TestNutritionSettingsAndDays(t *testing.T) {
 	setup(t, c)
 
 	var set struct {
-		Enabled bool
-		Goal    macrosOut
+		Enabled       bool
+		Goal          macrosOut
+		PortionFactor *float64
 	}
 	decode(t, c.do("GET", "/api/v1/me/nutrition", nil), &set)
-	if set.Enabled || set.Goal.Kcal != nil {
+	if set.Enabled || set.Goal.Kcal != nil || set.PortionFactor != nil {
 		t.Fatalf("default: %+v", set)
 	}
 	var off daysOut
@@ -116,6 +118,73 @@ func TestNutritionSettingsAndDays(t *testing.T) {
 	}
 	if rec := c.do("DELETE", "/api/v1/me/food-log/"+logged.ID, nil); rec.Code != 404 {
 		t.Fatalf("delete again: %d", rec.Code)
+	}
+}
+
+func TestNutritionPortionFactorOverHTTP(t *testing.T) {
+	e := newEnv(t)
+	c := e.client(t)
+	setup(t, c)
+	b := e.secondHouseholdClient(t)
+
+	var set struct {
+		Enabled       bool
+		PortionFactor *float64
+	}
+	// Save a factor and read it back.
+	if rec := c.do("PUT", "/api/v1/me/nutrition", map[string]any{"enabled": true, "goal": map[string]any{"kcal": 2000}, "portionFactor": 2.0}); rec.Code != 200 {
+		t.Fatalf("put factor: %d %s", rec.Code, rec.Body)
+	}
+	decode(t, c.do("GET", "/api/v1/me/nutrition", nil), &set)
+	if !set.Enabled || set.PortionFactor == nil || *set.PortionFactor != 2 {
+		t.Fatalf("saved factor: %+v", set)
+	}
+	// Out of range -> 422 invalid_input.
+	for _, v := range []float64{0.2, 5.5} {
+		if rec := c.do("PUT", "/api/v1/me/nutrition", map[string]any{"enabled": true, "goal": map[string]any{}, "portionFactor": v}); rec.Code != 422 || errCode(t, rec) != "invalid_input" {
+			t.Fatalf("factor %v: %d %s", v, rec.Code, rec.Body)
+		}
+	}
+	// null turns scaling off.
+	if rec := c.do("PUT", "/api/v1/me/nutrition", map[string]any{"enabled": true, "goal": map[string]any{}, "portionFactor": nil}); rec.Code != 200 {
+		t.Fatalf("put null: %d %s", rec.Code, rec.Body)
+	}
+	decode(t, c.do("GET", "/api/v1/me/nutrition", nil), &set)
+	if set.PortionFactor != nil {
+		t.Fatalf("null must clear the factor: %+v", set)
+	}
+
+	// Both accounts track the same out-entry value; only c scales it.
+	c.do("PUT", "/api/v1/me/nutrition", map[string]any{"enabled": true, "goal": map[string]any{"kcal": 4000}, "portionFactor": 2.0})
+	b.do("PUT", "/api/v1/me/nutrition", map[string]any{"enabled": true, "goal": map[string]any{"kcal": 4000}})
+	for _, cl := range []*client{c, b} {
+		if rec := cl.do("POST", "/api/v1/plan/2026-11-02/entries", map[string]any{"date": "2026-11-03", "slot": "dinner", "freeText": "Pizza", "kind": "out", "outValues": map[string]any{"kcal": 800}}); rec.Code != 201 {
+			t.Fatalf("plan: %d %s", rec.Code, rec.Body)
+		}
+	}
+	type daysRes struct {
+		Enabled bool
+		Days    []dayOut
+	}
+	var mine daysRes
+	decode(t, c.do("GET", "/api/v1/me/nutrition/days?from=2026-11-03&to=2026-11-03", nil), &mine)
+	if len(mine.Days) != 1 || mine.Days[0].PortionFactor == nil || *mine.Days[0].PortionFactor != 2 {
+		t.Fatalf("days must echo portionFactor: %+v", mine)
+	}
+	if len(mine.Days[0].Meals) != 1 || mine.Days[0].Meals[0].Values.Kcal == nil || *mine.Days[0].Meals[0].Values.Kcal != 1600 {
+		t.Fatalf("meal values must be scaled by 2: %+v", mine.Days[0].Meals)
+	}
+	if mine.Days[0].Total.Kcal == nil || *mine.Days[0].Total.Kcal != 1600 {
+		t.Fatalf("total: %+v", mine.Days[0])
+	}
+	// The second household member (here: foreign household) sees standard portions.
+	var theirs daysRes
+	decode(t, b.do("GET", "/api/v1/me/nutrition/days?from=2026-11-03&to=2026-11-03", nil), &theirs)
+	if len(theirs.Days) != 1 || theirs.Days[0].PortionFactor != nil {
+		t.Fatalf("other user must have no factor: %+v", theirs)
+	}
+	if len(theirs.Days[0].Meals) != 1 || theirs.Days[0].Meals[0].Values.Kcal == nil || *theirs.Days[0].Meals[0].Values.Kcal != 800 {
+		t.Fatalf("other user values must not be scaled: %+v", theirs.Days[0].Meals)
 	}
 }
 

@@ -8,8 +8,9 @@ import (
 )
 
 type settingsJSON struct {
-	Enabled bool       `json:"enabled"`
-	Goal    macrosJSON `json:"goal"`
+	Enabled       bool       `json:"enabled"`
+	Goal          macrosJSON `json:"goal"`
+	PortionFactor *float64   `json:"portionFactor"`
 }
 
 type mealJSON struct {
@@ -48,22 +49,23 @@ type incompleteJSON struct {
 }
 
 type dayJSON struct {
-	Date         string         `json:"date"`
-	Total        macrosJSON     `json:"total"`
-	Goal         macrosJSON     `json:"goal"`
-	Remaining    macrosJSON     `json:"remaining"`
-	Meals        []mealJSON     `json:"meals"`
-	Log          []logJSON      `json:"log"`
-	MissingMeals int            `json:"missingMeals"`
-	MissingLog   int            `json:"missingLog"`
-	Incomplete   incompleteJSON `json:"incomplete"`
-	Approximate  bool           `json:"approximate"`
+	Date          string         `json:"date"`
+	Total         macrosJSON     `json:"total"`
+	Goal          macrosJSON     `json:"goal"`
+	Remaining     macrosJSON     `json:"remaining"`
+	Meals         []mealJSON     `json:"meals"`
+	Log           []logJSON      `json:"log"`
+	MissingMeals  int            `json:"missingMeals"`
+	MissingLog    int            `json:"missingLog"`
+	Incomplete    incompleteJSON `json:"incomplete"`
+	Approximate   bool           `json:"approximate"`
+	PortionFactor *float64       `json:"portionFactor"`
 }
 
 func toDayJSON(d nutrition.DaySummary) dayJSON {
 	out := dayJSON{Date: d.Date, Total: macrosJSON(d.Total), Goal: macrosJSON(d.Goal), Remaining: macrosJSON(d.Remaining),
 		Meals: make([]mealJSON, 0, len(d.Meals)), Log: make([]logJSON, 0, len(d.Log)),
-		MissingMeals: d.MissingMeals, MissingLog: d.MissingLog, Incomplete: incompleteJSON(d.Incomplete), Approximate: d.Approximate}
+		MissingMeals: d.MissingMeals, MissingLog: d.MissingLog, Incomplete: incompleteJSON(d.Incomplete), Approximate: d.Approximate, PortionFactor: d.PortionFactor}
 	for _, m := range d.Meals {
 		out.Meals = append(out.Meals, mealJSON{EntryID: m.EntryID, Title: m.Title, Slot: string(m.Slot), Kind: string(kindOrMeal(m.Kind)), Values: macrosJSON(m.Values),
 			Sources:     sourcesOut{string(m.Sources.Kcal), string(m.Sources.Protein), string(m.Sources.Carbs), string(m.Sources.Fat)},
@@ -82,7 +84,7 @@ func (s *Server) handleGetNutrition(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, settingsJSON{Enabled: set.Enabled, Goal: macrosJSON(set.Goal)})
+	writeJSON(w, http.StatusOK, settingsJSON{Enabled: set.Enabled, Goal: macrosJSON(set.Goal), PortionFactor: set.PortionFactor})
 }
 
 func (s *Server) handlePutNutrition(w http.ResponseWriter, r *http.Request) {
@@ -91,7 +93,7 @@ func (s *Server) handlePutNutrition(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p := principalFrom(r)
-	if err := s.deps.Nutrition.SaveSettings(r.Context(), p, in.Enabled, domain.Macros(in.Goal)); err != nil {
+	if err := s.deps.Nutrition.SaveSettings(r.Context(), p, in.Enabled, domain.Macros(in.Goal), in.PortionFactor); err != nil {
 		s.fail(w, r, err)
 		return
 	}

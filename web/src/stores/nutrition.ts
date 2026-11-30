@@ -21,6 +21,7 @@ export const useNutrition = defineStore('nutrition', {
       const body = {
         enabled: s.enabled,
         goal: { kcal: num(s.goal.kcal), protein: num(s.goal.protein), carbs: num(s.goal.carbs), fat: num(s.goal.fat) },
+        portionFactor: s.portionFactor,
       }
       this.settings = await api<NutritionSettings>('PUT', '/me/nutrition', body)
     },

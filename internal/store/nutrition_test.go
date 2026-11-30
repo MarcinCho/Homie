@@ -31,6 +31,24 @@ func TestNutritionSettingsAndFoodLogIsolation(t *testing.T) {
 	if !a.Enabled || *a.Goal.Kcal != 2200 || a.Goal.Protein != nil || b.Enabled || b.Goal.Kcal != nil {
 		t.Fatalf("a=%+v b=%+v", a, b)
 	}
+	if a.PortionFactor != nil {
+		t.Fatalf("nil factor roundtrip: %+v", a)
+	}
+	// Save a factor, read it back; nil clears it again.
+	if err := s.SaveNutritionSettings(ctx, domain.NutritionSettings{UserID: "uA", HouseholdID: "hA", Enabled: true, Goal: domain.Macros{Kcal: f(2200)}, PortionFactor: f(2.5)}); err != nil {
+		t.Fatal(err)
+	}
+	a, _ = s.NutritionSettings(ctx, "hA", "uA")
+	if a.PortionFactor == nil || *a.PortionFactor != 2.5 {
+		t.Fatalf("factor roundtrip: %+v", a)
+	}
+	if err := s.SaveNutritionSettings(ctx, domain.NutritionSettings{UserID: "uA", HouseholdID: "hA", Enabled: true, Goal: domain.Macros{Kcal: f(2200)}}); err != nil {
+		t.Fatal(err)
+	}
+	a, _ = s.NutritionSettings(ctx, "hA", "uA")
+	if a.PortionFactor != nil {
+		t.Fatalf("clearing factor: %+v", a)
+	}
 
 	e := func(id, user, date string) domain.FoodLogEntry {
 		return domain.FoodLogEntry{ID: id, HouseholdID: "hA", UserID: user, Date: date, ProductID: "p1", Quantity: 150, Unit: "g", CreatedAt: now}

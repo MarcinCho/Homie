@@ -24,6 +24,8 @@ vi.mock('../api/client', () => ({
 const Stub = defineComponent({ render: () => null })
 
 const settings = { enabled: false, goal: { kcal: null, protein: null, carbs: null, fat: null } }
+const trackingWithFactor = { enabled: true, goal: { kcal: 2000, protein: null, carbs: null, fat: null }, portionFactor: 2 }
+const trackingWithoutFactor = { enabled: true, goal: { kcal: 2000, protein: null, carbs: null, fat: null }, portionFactor: null }
 
 afterEach(() => {
   document.body.innerHTML = ''
@@ -60,6 +62,43 @@ function passwordInputs(): HTMLInputElement[] {
 }
 
 describe('AccountView', () => {
+  it('hides the portion field while scaling is off and saves the factor when turned on', async () => {
+    const { f } = await mountAccount({
+      'GET /me/nutrition': () => trackingWithoutFactor,
+      'PUT /me/nutrition': (b) => b,
+    })
+    // Off by default: no numeric field yet.
+    expect(document.querySelector('[data-test="portion-factor"]')).toBeNull()
+    document.querySelector<HTMLInputElement>('[data-test="portion-switch"] input')!.click()
+    await flush()
+    const field = document.querySelector<HTMLInputElement>('[data-test="portion-factor"] input')!
+    expect(field).not.toBeNull()
+    await typeInto(field, '2')
+    buttonByText(t.save).click()
+    for (let i = 0; i < 4; i++) await flush()
+    const put = f.calls.find((c) => c.method === 'PUT')
+    expect(put?.path).toBe('/me/nutrition')
+    expect(put?.body).toEqual({ enabled: true, goal: { kcal: 2000, protein: null, carbs: null, fat: null }, portionFactor: 2 })
+  })
+
+  it('loads the saved factor into the field and sends null after switching scaling off', async () => {
+    const { f } = await mountAccount({
+      'GET /me/nutrition': () => trackingWithFactor,
+      'PUT /me/nutrition': (b) => b,
+    })
+    expect(document.querySelector<HTMLInputElement>('[data-test="portion-switch"] input')!.checked).toBe(true)
+    const field = document.querySelector<HTMLInputElement>('[data-test="portion-factor"] input')!
+    expect(field.value).toBe('2')
+    // Switching off hides the field and clears the factor on save.
+    document.querySelector<HTMLInputElement>('[data-test="portion-switch"] input')!.click()
+    await flush()
+    expect(document.querySelector('[data-test="portion-factor"]')).toBeNull()
+    buttonByText(t.save).click()
+    for (let i = 0; i < 4; i++) await flush()
+    const put = f.calls.find((c) => c.method === 'PUT')
+    expect(put?.body).toEqual({ enabled: true, goal: { kcal: 2000, protein: null, carbs: null, fat: null }, portionFactor: null })
+  })
+
   it('changes the password and confirms with the saved alert', async () => {
     const { f } = await mountAccount({ 'POST /auth/password': () => undefined })
     const [current, next] = passwordInputs()

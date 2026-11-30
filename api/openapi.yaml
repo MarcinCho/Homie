@@ -758,7 +758,7 @@ paths:
               schema: { $ref: "#/components/schemas/NutritionSettings" }
         "401": { $ref: "#/components/responses/Unauthorized" }
     put:
-      summary: Save the account's nutrition tracking settings (kcal 0-20000, other goals 0-2000 g, null = no goal)
+      summary: Save the account's nutrition tracking settings (kcal 0-20000, other goals 0-2000 g, null = no goal; portionFactor 0.25-5 or null = scaling off)
       security: [{ session: [], csrf: [] }]
       requestBody:
         required: true
@@ -779,7 +779,7 @@ paths:
   /api/v1/me/nutrition/days:
     get:
       summary: Daily intake against the goal for a range of at most 31 days (days is empty while tracking is disabled)
-      description: Every planned recipe counts as one portion regardless of servings or done; plus the account's food log.
+      description: Every planned recipe counts as one portion regardless of servings or done; plus the account's food log. When the account set a portionFactor, every meal value is that many standard portions; the food log is never scaled.
       security: [{ session: [] }]
       parameters:
         - { name: from, in: query, required: true, schema: { type: string, format: date } }
@@ -2379,10 +2379,16 @@ components:
         portionsPerMeal: { type: integer, minimum: 1, maximum: 20 }
     NutritionSettings:
       type: object
-      required: [enabled, goal]
+      required: [enabled, goal, portionFactor]
       properties:
         enabled: { type: boolean }
         goal: { $ref: "#/components/schemas/Macros" }
+        portionFactor:
+          type: number
+          nullable: true
+          minimum: 0.25
+          maximum: 5
+          description: "Scales every planned meal for this account (0.25 = quarter, 5 = quintuple portion); null = off (default). The food log is never scaled."
     Macros:
       type: object
       description: Values are null when unknown (in a day, total and remaining are null for a value nothing supplied).
@@ -2408,6 +2414,10 @@ components:
         total: { $ref: "#/components/schemas/Macros" }
         goal: { $ref: "#/components/schemas/Macros" }
         remaining: { $ref: "#/components/schemas/Macros" }
+        portionFactor:
+          type: number
+          nullable: true
+          description: "Echo of the account's portion scaling (null = off); meal values are already scaled by it, log values are not."
         meals:
           type: array
           items:

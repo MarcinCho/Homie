@@ -16,25 +16,31 @@ describe('useNutrition', () => {
   const goal = { kcal: 2000, protein: null, carbs: null, fat: null }
 
   it('loads settings', async () => {
-    const spy = mockFetch(200, { enabled: true, goal })
+    const spy = mockFetch(200, { enabled: true, goal, portionFactor: null })
     const s = useNutrition()
     await s.loadSettings()
-    expect(s.settings).toEqual({ enabled: true, goal })
+    expect(s.settings).toEqual({ enabled: true, goal, portionFactor: null })
     expect(spy.mock.calls[0][0]).toBe('/api/v1/me/nutrition')
   })
 
   it('saves settings with PUT and stores the saved body', async () => {
-    const spy = mockFetch(200, { enabled: true, goal })
+    const spy = mockFetch(200, { enabled: true, goal, portionFactor: null })
     const s = useNutrition()
-    await s.saveSettings({ enabled: true, goal })
+    await s.saveSettings({ enabled: true, goal, portionFactor: null })
     expect(spy.mock.calls[0][1]!.method).toBe('PUT')
-    expect(JSON.parse(String(spy.mock.calls[0][1]!.body))).toEqual({ enabled: true, goal })
+    expect(JSON.parse(String(spy.mock.calls[0][1]!.body))).toEqual({ enabled: true, goal, portionFactor: null })
     expect(s.settings?.enabled).toBe(true)
   })
 
+  it('sends the portion factor with the settings body', async () => {
+    const spy = mockFetch(200, { enabled: true, goal, portionFactor: 2 })
+    await useNutrition().saveSettings({ enabled: true, goal, portionFactor: 2 })
+    expect(JSON.parse(String(spy.mock.calls[0][1]!.body)).portionFactor).toBe(2)
+  })
+
   it('sends emptied goal fields as null', async () => {
-    const spy = mockFetch(200, { enabled: true, goal })
-    await useNutrition().saveSettings({ enabled: true, goal: { kcal: '' as unknown as number, protein: 90, carbs: null, fat: null } })
+    const spy = mockFetch(200, { enabled: true, goal, portionFactor: null })
+    await useNutrition().saveSettings({ enabled: true, goal: { kcal: '' as unknown as number, protein: 90, carbs: null, fat: null }, portionFactor: null })
     expect(JSON.parse(String(spy.mock.calls[0][1]!.body)).goal).toEqual({ kcal: null, protein: 90, carbs: null, fat: null })
   })
 

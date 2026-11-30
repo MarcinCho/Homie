@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Skalowanie porcji per domownik
+
+- **Opt-in, domyślnie wyłączone**: każdy domownik może w Konto → Wartości odżywcze włączyć „Skaluj posiłki do siebie" i ustawić własny współczynnik porcji (`0.25`–`5.0`, krok 0.25; np. `2.0` = podwójna porcja każdego posiłku). Wyłączenie (albo `null`) wraca do standardowej porcji — bez zmian w liczeniu dla nikogo, kto opcji nie włączy.
+- **Migracja `0023_nutrition_portion_factor.sql`**: kolumna `nutrition_settings.portion_factor` (`REAL`, `NULL` = wyłączone).
+- **Backend (`internal/nutrition`, `internal/store`, `internal/httpapi`)**: `GET/PUT /me/nutrition` rozszerzone o `portionFactor` (poza zakresem → `422 invalid_input`); `BuildDay` skaluje wszystkie pozycje posiłków (przepisy i „na mieście") współczynnikiem, dziennik przekąsek pozostaje bez skalowania (osobiste gramatury są już dokładne); `Missing` i źródła danych bez zmian; `/me/nutrition/days` zwraca `portionFactor` w każdym dniu.
+- **Frontend (`web/`)**: przełącznik i pole liczbowe na koncie (pole widoczne tylko po włączeniu), chip „posiłki ×2" w podsumowaniu dnia na stronie Dziś (tylko gdy współczynnik jest ustawiony i różny od 1); wartości kcal przy posiłkach pochodzą z backendu i są już przeskalowane.
+
 ### Tryb hosted — frontend (6.0-c)
 
 - Rejestracja i hasła w interfejsie: strona `/register` (walidacja 12+, „Sprawdź e-mail"), `/register/{token}` weryfikuje konto i loguje automatycznie, `/forgot` i `/reset/{token}` obsługują reset hasła — zawsze neutralny komunikat, bez zdradzania, czy konto istnieje. Link „Załóż nowy dom" na stronie logowania pokazuje się tylko, gdy serwer raportuje otwartą rejestrację (`GET /auth/status` zwraca teraz pole `registration`).
